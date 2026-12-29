@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Richard Pickleball 2026｜個人訓練系統 v2</title>
+<style>
+  /* Clean Semantic Color System:
+     Blue = action/selected | Green = mastery passed | Amber = supporting/caution
+     Red = error/gap/high-risk | Cyan = live playing state */
+  :root {
+    --bg: #0f1419;
+    --surface: #171f28;
+    --surface-2: #1f2a36;
+    --border: #2e3d4f;
+    --text: #eef3f7;
+    --muted: #9eb0c2;
+    --blue: #60a5fa;
+    --blue-solid: #2563eb;
+    --blue-dim: rgba(96, 165, 250, 0.14);
+    --green: #4ade80;
+    --green-dim: rgba(74, 222, 128, 0.14);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251, 191, 36, 0.14);
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, 0.14);
+    --cyan: #22d3ee;
+    --cyan-dim: rgba(34, 211, 238, 0.16);
+    --radius: 14px;
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  }
+  [data-theme="light"] {
+    --bg: #f4f7fb;
+    --surface: #ffffff;
+    --surface-2: #eef2f7;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --blue: #1d4ed8;
+    --blue-solid: #1d4ed8;
+    --blue-dim: rgba(29, 78, 216, 0.1);
+    --green: #15803d;
+    --green-dim: rgba(21, 128, 61, 0.1);
+    --amber: #b45309;
+    --amber-dim: rgba(180, 83, 9, 0.1);
+    --red: #b91c1c;
+    --red-dim: rgba(185, 28, 28, 0.08);
+    --cyan: #0e7490;
+    --cyan-dim: rgba(14, 116, 144, 0.12);
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select, textarea { font-family: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .notice-bar {
+    background: var(--amber-dim); color: var(--text); border-bottom: 1px solid var(--amber);
+    padding: 8px 16px; font-size: 13px; text-align: center; display: none;
+  }
+  .notice-bar.show { display: block; }
+
+  header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand h1 { margin: 0; font-size: 18px; }
+  .brand .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11.5px; padding: 3px 9px; border-radius: 999px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  }
+  .badge.pass { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+  .badge.info { background: var(--blue-dim); border-color: var(--blue); color: var(--blue); }
+  .badge.warn { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+
+  nav.tabs {
+    display: flex; gap: 6px; padding: 9px 16px; overflow-x: auto;
+    border-bottom: 1px solid var(--border); background: var(--surface);
+    position: sticky; top: 0; z-index: 45;
+  }
+  nav.tabs button {
+    white-space: nowrap; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text);
+    padding: 8px 14px; min-height: 40px; border-radius: 999px;
+    font-size: 13px; font-weight: 600;
+  }
+  nav.tabs button[aria-selected="true"] {
+    background: var(--blue-solid); color: #fff; border-color: var(--blue-solid);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(340px, 44%) 1fr;
+    gap: 18px; max-width: 1480px; margin: 0 auto;
+    padding: 16px 18px 80px; align-items: start;
+  }
+
+  /* Player Pane */
+  .player-pane {
+    position: sticky; top: 68px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+  }
+  .player-head-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+    font-size: 12.5px; font-weight: 700;
+  }
+  .video-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0a0f14;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #yt-slot, #yt-slot iframe {
+    position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+  }
+  .poster-facade {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 18px; text-align: center;
+    background: radial-gradient(circle at 50% 35%, #1e2d3f 0%, #0b1117 100%);
+    color: #eef3f7; gap: 10px;
+  }
+  .poster-play {
+    background: #dc2626; color: #fff; border: 0; border-radius: 999px;
+    padding: 12px 22px; min-height: 44px; font-size: 14px; font-weight: 700;
+  }
+  .poster-play:hover { background: #ef4444; }
+  .player-err {
+    position: absolute; inset: 0; background: rgba(15, 20, 25, 0.94); color: #fecaca;
+    padding: 18px; display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 10px; font-size: 13.5px;
+  }
+  .player-err.show { display: flex; }
+
+  .player-meta { padding: 12px 14px; }
+  .np-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .np-title { font-size: 14.5px; font-weight: 700; margin: 0; line-height: 1.35; }
+  .time-readout {
+    flex-shrink: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  }
+  .time-readout.is-playing { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); }
+  .np-label { font-size: 13px; margin-top: 6px; font-weight: 600; }
+  .np-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .np-controls { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; align-items: center; }
+  .toggle-label {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted);
+    padding: 5px 8px; min-height: 36px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-2); cursor: pointer;
+  }
+  .toggle-label input { width: 15px; height: 15px; accent-color: var(--blue-solid); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 12.5px; font-weight: 600; padding: 7px 12px; min-height: 38px;
+    border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text);
+  }
+  .btn:hover { border-color: var(--blue); text-decoration: none; }
+  .btn.primary { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
+  .btn.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .btn.sm { padding: 5px 10px; min-height: 34px; font-size: 12px; }
+
+  details.chapters { border-top: 1px solid var(--border); padding: 8px 14px 12px; }
+  details.chapters summary {
+    cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--muted);
+    padding: 4px 0; min-height: 36px; display: flex; align-items: center;
+  }
+  details.chapters .chips { max-height: 220px; overflow-y: auto; padding-top: 6px; }
+
+  /* Cards & content */
+  .content-pane { min-width: 0; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 17px; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .small { font-size: 12px; color: var(--muted); }
+
+  /* Profile bar */
+  .profile-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; margin-top: 8px;
+  }
+  .field label { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; min-height: 40px; font-size: 13.5px;
+  }
+  textarea { min-height: 60px; resize: vertical; }
+
+  /* Week bar */
+  .week-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .week-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 8px 14px; min-height: 42px; border-radius: 10px;
+    font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .week-btn.active { background: var(--blue-dim); border-color: var(--blue); color: var(--blue); }
+  .week-btn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+  .week-btn.passed .dot { background: var(--green); }
+
+  .focus-box {
+    background: var(--blue-dim); border: 1px solid var(--blue);
+    border-radius: 10px; padding: 11px 13px; margin: 10px 0; font-size: 14px; font-weight: 600;
+  }
+  .kv-box {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 13.5px;
+  }
+  .kv-box.amber { border-color: var(--amber); background: var(--amber-dim); }
+  .kv-box.pass { border-color: var(--green); background: var(--green-dim); }
+  .kv-box strong.k { display: block; font-size: 11.5px; margin-bottom: 4px; letter-spacing: .3px; color: var(--muted); text-transform: uppercase; }
+
+  .gate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .gate-row input[type="number"] { width: 76px; text-align: center; }
+
+  /* Checklist with proper <label> */
+  .checklist { list-style: none; padding: 0; margin: 4px 0 0; }
+  .checklist li { border-bottom: 1px dashed var(--border); }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist label {
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 2px;
+    font-size: 13.5px; cursor: pointer; min-height: 44px;
+  }
+  .checklist input[type="checkbox"] {
+    width: 19px; height: 19px; margin-top: 2px; accent-color: var(--blue-solid); flex-shrink: 0;
+  }
+  .checklist li.checked span { color: var(--muted); text-decoration: line-through; }
+
+  /* Jump Chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    padding: 7px 11px; min-height: 38px; border-radius: 8px; font-size: 12.5px; text-align: left;
+  }
+  .chip:hover { border-color: var(--blue); background: var(--blue-dim); }
+  .chip.is-active { border-color: var(--cyan); background: var(--cyan-dim); }
+  .chip.is-playing { border-color: var(--cyan); background: var(--cyan-dim); box-shadow: inset 0 0 0 1px var(--cyan); }
+  .chip .ts {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; font-weight: 700; color: var(--blue);
+    background: var(--blue-dim); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+  .chip.is-playing .ts { color: var(--cyan); background: var(--cyan-dim); }
+
+  /* Matrix / If-Then rows */
+  .matrix-row {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+    padding: 12px 14px; margin-bottom: 10px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .matrix-main { flex: 1 1 230px; min-width: 0; }
+  .matrix-main .t { font-weight: 700; font-size: 14px; }
+  .matrix-main .d { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .hand-tag {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+    margin-right: 6px; background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber);
+  }
+  .hand-tag.h2 { background: var(--blue-dim); color: var(--blue); border-color: var(--blue); }
+  .hand-tag.mix { background: var(--cyan-dim); color: var(--cyan); border-color: var(--cyan); }
+
+  /* Library */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: flex-end; }
+  .filters .f-search { flex: 1 1 210px; }
+  .filters .f-sel { flex: 0 0 auto; min-width: 130px; }
+  .vid-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px;
+  }
+  .vid-top { display: flex; gap: 12px; align-items: flex-start; }
+  .vid-thumb { width: 128px; height: 72px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--surface-2); }
+  .vid-info { flex: 1; min-width: 0; }
+  .vid-title { font-size: 14.5px; font-weight: 700; margin: 0; }
+  .vid-meta { font-size: 11.5px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .vid-sum { font-size: 13px; margin-top: 6px; }
+  .vid-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+  .empty-state {
+    background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
+    padding: 24px; text-align: center; color: var(--muted); font-size: 14px;
+  }
+
+  .log-item {
+    border-top: 1px solid var(--border); padding: 9px 0; font-size: 13px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+
+  /* Glossary & Gaps */
+  .glossary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 9px; margin-top: 8px; }
+  .gloss-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; }
+  .gloss-item strong { display: block; margin-bottom: 2px; color: var(--blue); }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%);
+    background: #111827; color: #f9fafb; border: 1px solid #374151;
+    padding: 10px 14px; border-radius: 10px; font-size: 13px; box-shadow: var(--shadow);
+    z-index: 90; display: none; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  }
+  .toast.show { display: flex; }
+
+  /* Mobile Floating Mini-Player Bar */
+  .mini-bar {
+    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.25);
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .mini-info { min-width: 0; flex: 1; font-size: 12.5px; }
+  .mini-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-info span { color: var(--muted); font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; padding: 10px 12px 92px; gap: 12px; }
+    .player-pane { position: static; }
+    .player-pane.is-collapsed .video-wrap,
+    .player-pane.is-collapsed .player-meta,
+    .player-pane.is-collapsed details.chapters { display: none; }
+    .mini-bar.show { display: flex; }
+    .chip, nav.tabs button, .week-btn, .btn { min-height: 44px; }
+    .vid-thumb { width: 96px; height: 54px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="fileWarn" class="notice-bar" role="alert">
+  偵測到以本機 <code>file://</code> 開啟：YouTube 內嵌播放器可能顯示 <strong>Error 153</strong>。建議經 HTTPS 或本機 HTTP（如 <code>start-local.bat</code>）開啟，或按「喺 YouTube 開啟」。
+</div>
+<div id="storageWarn" class="notice-bar" role="alert">
+  瀏覽器封鎖了本機儲存（localStorage），目前改用暫存模式；重新整理後紀錄會遺失。建議結束前匯出備份。
+</div>
+
+<header>
+  <div class="brand">
+    <h1>Richard Pickleball 2026｜個人訓練系統 v2</h1>
+    <div class="sub">過關制 6 週路線 · Transition 與 NVZ · 零追蹤點擊後載入 YouTube</div>
+  </div>
+  <div class="head-right" id="headerBadges">
+    <button type="button" class="btn sm" id="themeBtn" aria-label="切換深色或戶外亮色模式">戶外亮色</button>
+    <button type="button" class="btn sm" id="exportBtn">匯出備份</button>
+    <label class="btn sm" for="importFile" style="margin:0;">匯入備份</label>
+    <input type="file" id="importFile" accept=".json,application/json" class="sr-only" />
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="主要功能分頁" id="tabs">
+  <button type="button" role="tab" id="tabbtn-weeks" aria-controls="panel-weeks" aria-selected="true" data-tab="weeks">6 週過關卡</button>
+  <button type="button" role="tab" id="tabbtn-bh" aria-controls="panel-bh" aria-selected="false" data-tab="bh">單雙反分工</button>
+  <button type="button" role="tab" id="tabbtn-ifthen" aria-controls="panel-ifthen" aria-selected="false" data-tab="ifthen">If–Then 速查</button>
+  <button type="button" role="tab" id="tabbtn-library" aria-controls="panel-library" aria-selected="false" data-tab="library">全 44 條影片庫</button>
+  <button type="button" role="tab" id="tabbtn-tensions" aria-controls="panel-tensions" aria-selected="false" data-tab="tensions">演變·詞彙·缺口</button>
+</nav>
+
+<main class="layout">
+  <!-- Player Pane -->
+  <section class="player-pane" id="playerPane" aria-label="YouTube 影片播放器">
+    <div class="player-head-bar">
+      <span id="playerPaneStatus">播放器（點擊後才連線 Google）</span>
+      <button type="button" class="btn sm" id="collapseBtn" aria-expanded="true">收合影片</button>
+    </div>
+    <div class="video-wrap">
+      <div id="yt-slot"></div>
+      <div class="poster-facade" id="posterFacade">
+        <div class="small" style="color:#cbd5e1;" id="posterMeta">youtube-nocookie.com · 點擊後才載入</div>
+        <div style="font-weight:700;font-size:15px;max-width:90%;" id="posterTitle">#11 Become a WALL!</div>
+        <button type="button" class="poster-play" id="posterPlayBtn">播放段落 02:02 → 03:37</button>
+      </div>
+      <div class="player-err" id="playerErr" role="alert">
+        <strong id="errTitle">無法內嵌播放此影片</strong>
+        <span id="errDesc"></span>
+        <a id="errExtLink" class="btn danger" href="#" target="_blank" rel="noopener">喺 YouTube 開啟</a>
+      </div>
+    </div>
+    <div class="player-meta">
+      <div class="np-top">
+        <p class="np-title" id="npTitle">揀任何一個時間碼即跳播</p>
+        <span class="time-readout" id="timeReadout">未載入</span>
+      </div>
+      <div class="np-label" id="npLabel">—</div>
+      <div class="np-sub" id="npSub">點擊右側時間碼不會強制捲動畫面；手機版可收合影片並用底部迷你條控制。</div>
+      <div class="np-controls">
+        <a id="npExt" class="btn danger sm" href="https://www.youtube.com/@richard_pickleball" target="_blank" rel="noopener">喺 YouTube 開啟</a>
+        <button id="npReplay" class="btn sm" type="button">重播本段</button>
+        <label class="toggle-label"><input type="checkbox" id="optAutoPause" checked /> 播完自動停</label>
+        <label class="toggle-label"><input type="checkbox" id="optLoop" /> 單段循環</label>
+      </div>
+    </div>
+    <details class="chapters" id="chaptersDetails">
+      <summary>目前影片其他關鍵時間點</summary>
+      <div class="chips" id="npChapters"></div>
+    </details>
+  </section>
+
+  <!-- Right Workspace -->
+  <section class="content-pane">
+    <!-- TAB 1: Weeks -->
+    <div id="panel-weeks" class="tab-panel active" role="tabpanel" aria-labelledby="tabbtn-weeks">
+      <details class="card" id="profileCard">
+        <summary style="cursor:pointer;font-weight:700;font-size:14.5px;min-height:36px;display:flex;align-items:center;justify-content:space-between;">
+          <span>個人基準設定與適用提示（點開修改）</span>
+          <span class="small" id="profileSummary"></span>
+        </summary>
+        <div class="profile-grid">
+          <div class="field"><label for="pfHand">慣用手</label>
+            <select id="pfHand"><option value="right">右手（原片預設）</option><option value="left">左手（左右鏡像套用）</option></select>
+          </div>
+          <div class="field"><label for="pfGrip">現時網前握拍</label>
+            <select id="pfGrip"><option value="continental">Continental</option><option value="eastern">Eastern</option><option value="semi">Semi-Western</option></select>
+          </div>
+          <div class="field"><label for="pfBh">反手配置</label>
+            <select id="pfBh"><option value="both">單手＋雙手併用</option><option value="1h">純單手</option><option value="2h">純雙手</option></select>
+          </div>
+          <div class="field"><label for="pfSide">雙打站位偏好</label>
+            <select id="pfSide"><option value="both">左右皆可（Open Play）</option><option value="left">偏左邊</option><option value="right">偏右邊</option></select>
+          </div>
+          <div class="field"><label for="pfLevel">自評程度</label>
+            <select id="pfLevel"><option value="3.5">3.5</option><option value="4.0" selected>4.0</option><option value="4.5+">4.5+</option><option value="3.0">3.0</option></select>
+          </div>
+        </div>
+        <div class="small" id="profileNote" style="margin-top:8px;"></div>
+      </details>
+
+      <div class="week-bar" id="weekBar" role="tablist" aria-label="週次切換"></div>
+      <div id="weekDetail"></div>
+
+      <div class="card">
+        <h3>30 秒 3 行復盤（只存於本機，可用右上「匯出備份」）</h3>
+        <div class="muted">每場打完記低 3 行，刪除後 5 秒內可復原。</div>
+        <div class="profile-grid" style="grid-template-columns:1fr 1fr;margin-top:8px;">
+          <div class="field"><label for="logFocus">1. 今日唯一焦點</label><input type="text" id="logFocus" placeholder="例如：W1 中場 2H Shovel" /></div>
+          <div class="field"><label for="logMiss">2. 最常犯失誤方向</label>
+            <select id="logMiss">
+              <option value="">（選擇）</option>
+              <option value="高（浮高被扣）">高（浮高被扣）</option>
+              <option value="長（打長出界）">長（打長出界）</option>
+              <option value="網（掛網）">網（掛網）</option>
+              <option value="被塞身（左手抓實）">被塞身（左手抓實）</option>
+              <option value="停死亡區">停死亡區</option>
+              <option value="企錯中路">企錯中路</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label for="logCue">3. 下次唯一修正口令</label>
+          <textarea id="logCue" placeholder="例如：第 1 板唔兜上，推平回胸口"></textarea>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          <button type="button" class="btn primary" id="logSave">儲存復盤</button>
+          <button type="button" class="btn" id="logCopy">複製最近 1 條</button>
+        </div>
+        <div id="logList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>托底安全網（9-9 關鍵分／大風／狀態崩）</h3>
+        <div class="muted">暫停新招，退回 Mush Drive 瞄胸口 → 45° Push Drop，絕不落地起板等對手自爆。</div>
+        <div class="chips" id="floorClips"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: 1H vs 2H -->
+    <div id="panel-bh" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-bh">
+      <div class="card">
+        <h2>Continental × 單手／雙手反手分工表</h2>
+        <div class="muted">點擊任何右側時間碼即於播放器跳至該段（含自動結束與循環選項）。</div>
+      </div>
+      <div id="bhList"></div>
+    </div>
+
+    <!-- TAB 3: If-Then -->
+    <div id="panel-ifthen" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-ifthen">
+      <div class="card">
+        <h2>全場 If–Then 決策速查</h2>
+        <div class="field" style="margin-top:8px;">
+          <label for="ifSearch">搜尋場上情境或關鍵字</label>
+          <input type="text" id="ifSearch" placeholder="例如：死亡區、高快球、身體、Roller、9-9…" />
+        </div>
+      </div>
+      <div id="ifList"></div>
+    </div>
+
+    <!-- TAB 4: Full 44 Library -->
+    <div id="panel-library" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-library">
+      <div class="card">
+        <h2>2026 全部 44 條教學長片時間碼庫</h2>
+        <div class="small" id="libStatsMeta"></div>
+        <div class="filters">
+          <div class="field f-search">
+            <label for="libSearch">搜尋影片或時間碼</label>
+            <input type="text" id="libSearch" placeholder="標題、技術、Zach、Jack、shovel…" />
+          </div>
+          <div class="field f-sel">
+            <label for="libCat">類別</label>
+            <select id="libCat">
+              <option value="">全部類別</option>
+              <option value="0. 跨區底盤">0. 跨區底盤</option>
+              <option value="1. Transition">1. Transition</option>
+              <option value="2A. NVZ 軟球">2A. NVZ 軟球</option>
+              <option value="2B. NVZ 快手">2B. NVZ 快手</option>
+              <option value="3. 換拍檔雙打">3. 換拍檔雙打</option>
+              <option value="4. 暫封存">4. 暫封存</option>
+            </select>
+          </div>
+          <div class="field f-sel">
+            <label for="libMark">個人標記</label>
+            <select id="libMark">
+              <option value="">全部狀態</option>
+              <option value="week">本週相關</option>
+              <option value="starred">已收藏</option>
+              <option value="watched">已看</option>
+              <option value="unwatched">未看</option>
+            </select>
+          </div>
+          <div class="field f-sel">
+            <label for="libSort">排序</label>
+            <select id="libSort">
+              <option value="date">最新優先</option>
+              <option value="idx">編號 #01→#44</option>
+              <option value="views">觀看數（熱度，非教學價值）</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;">
+          <span class="small" id="libCount"></span>
+          <label class="toggle-label"><input type="checkbox" id="optThumbs" /> 顯示 YouTube 縮圖（會連線 ytimg.com）</label>
+        </div>
+      </div>
+      <div id="libList"></div>
+    </div>
+
+    <!-- TAB 5: Tensions, Glossary & Gaps -->
+    <div id="panel-tensions" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-tensions">
+      <div class="card">
+        <h2>跨月份演變、表面張力與 ASR 避雷</h2>
+        <div class="muted">並排對照早期與近期片段，免得跟錯舊說法或誤讀語音辨識字幕。</div>
+      </div>
+      <div id="tensionList"></div>
+
+      <div class="card">
+        <h3>術語詞彙表（Glossary）</h3>
+        <div class="glossary-grid" id="glossaryGrid"></div>
+      </div>
+
+      <div class="card">
+        <h3>完整 Open Play 尚待補齊之缺口</h3>
+        <div class="small">以下範疇未涵蓋於 Richard 2026 長片內，請避免以為讀完 44 條即覆蓋全場：</div>
+        <div id="gapsList" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Mobile Bottom Floating Mini-Player Bar -->
+<div class="mini-bar" id="miniBar" aria-label="底部迷你播放列">
+  <div class="mini-info">
+    <strong id="miniTitle">#11 寧深勿高兩步法</strong>
+    <span id="miniTime">02:02 → 03:37</span>
+  </div>
+  <button type="button" class="btn sm" id="miniReplay">重播</button>
+  <button type="button" class="btn primary sm" id="miniToggle">展開</button>
+</div>
+
+<!-- Toast (Undo / Status) -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toastMsg"></span>
+  <button type="button" class="btn sm" id="toastAction" style="display:none;"></button>
+</div>
+
+<script id="appData" type="application/json">{"meta": {"capturedDate": "2026-12-29", "totalDurLabel": "7 小時 57 分 49 秒", "dateRange": "2026-01-02 → 2026-12-26"}, "videos": [{"idx": 1, "id": "MgOCvLDRi2s", "title": "Beat Bangers With This Trick! 💥🔥", "date": "2026-12-26", "durSec": 593, "views": 17547, "cat": "2B. NVZ 快手", "tier": "core", "speaker": "Richard", "summary": "離網一步遇早打下墜 drive 用雙手 tip-down push drive volley，高球即放左手轉單手反制搶衝。", "moments": [{"mid": "v01_pace", "t": 197, "label": "控速：打短／打深與橫移", "detail": "邊移動邊打，不需預先身體對正", "end": 281}, {"mid": "v01_1h_vs_2h", "t": 281, "label": "離網一步示範：1H vs 2H 對比", "detail": "比較單手容易浮高 vs 雙手壓低過網", "end": 339}, {"mid": "v01_tip_down", "t": 339, "label": "核心動作：tip down＋左手主導推", "detail": "慣用手保持 loose，拍頭朝下直接 push through", "end": 423}, {"mid": "v01_release", "t": 423, "label": "Two-to-One Release（高球放左手）", "detail": "遇胸口較高來球鬆開左手轉單手", "end": 481}, {"mid": "v01_shake", "t": 481, "label": "破搶衝（Shake & Bake）雙落點", "detail": "搶衝早打 down the line 身後，否則 short & wide", "end": 576}]}, {"idx": 2, "id": "ugY7bwZ9Z5k", "title": "Backhand Slap: The Fourth Shot Nobody Can Handle", "date": "2026-12-19", "durSec": 505, "views": 58503, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "第 4 拍反手鬆腕拍擊（Backhand Slap）：Stage 1 臂＋腕、Stage 2 加轉體，三線壓迫＋短角度。", "moments": [{"mid": "v02_stages", "t": 147, "label": "Stage 1 vs Stage 2 雙階發力", "detail": "剛過網用臂＋腕；胸口高才加轉體", "end": 169}, {"mid": "v02_loose", "t": 169, "label": "拍面與手腕：保持鬆弛不鎖死", "detail": "與舊版 roll 鎖腕不同，flat／open 才能爆發", "end": 264}, {"mid": "v02_accel", "t": 285, "label": "全程加速不減速", "detail": "減速反而容易失準打長", "end": 380}, {"mid": "v02_angle", "t": 461, "label": "斜線短角度變招", "detail": "同姿前推轉拍面朝下扣腕防打寬出界", "end": 505}]}, {"idx": 3, "id": "CwEQQPfYzIw", "title": "Ask a Pro! I Answer Your Pickleball Questions — Part Two 💥🔥", "date": "2026-12-07", "durSec": 734, "views": 3250, "cat": "0. 跨區底盤", "tier": "core", "speaker": "Richard", "summary": "Ask a Pro P2：前臂握力訓練、高快球過網 >3–4 吋放界、大陸式前臂旋前、斯多葛水面漣漪。", "moments": [{"mid": "v03_wrist", "t": 30, "label": "手腕力＝前臂＋握力訓練（Lacrosse）", "detail": "米桶轉米、負重腕捲、握力夾", "end": 86}, {"mid": "v03_outball", "t": 86, "label": "高快球放界紀律（中場 >3–4 吋）", "detail": "拍子留低不動，寧被騙一次也不亂舉拍", "end": 155}, {"mid": "v03_cont", "t": 155, "label": "網前 Continental 握拍（注意 02:46 截斷）", "detail": "正手靠腳步到位與手臂，原片後段剪斷", "end": 250}, {"mid": "v03_ripple", "t": 312, "label": "斯多葛：負面念頭如水面漣漪", "detail": "不糾纏，深呼吸轉焦 next right thing", "end": 407}, {"mid": "v03_pron", "t": 541, "label": "前臂旋前在大陸式內模擬握拍", "detail": "與 Ben Johns 探討的即時切換拍面技巧", "end": 636}, {"mid": "v03_slow", "t": 651, "label": "只有球高又「慢」才舉拍", "detail": "再度強化：高又快一律不動放界外", "end": 734}]}, {"idx": 4, "id": "d0E4i3Xqc1g", "title": "Ask a Pro! I Answer Your Pickleball Questions 💥🔥", "date": "2026-12-06", "durSec": 795, "views": 6265, "cat": "0. 跨區底盤", "tier": "core", "speaker": "Richard", "summary": "Ask a Pro P1：Transition 70%→80% 第一優先、凌空：落地 5:1、75/25 練打配置、握拍分區、離 Selkirk。", "moments": [{"mid": "v04_grip", "t": 199, "label": "握拍分區：底線 Eastern vs 網前 Continental", "detail": "頭 6 週先唔轉握拍減變數", "end": 236}, {"mid": "v04_7525", "t": 236, "label": "75 / 25 動態練打配置原則", "detail": "有單一弱項或對手較弱 → 75% Drill", "end": 300}, {"mid": "v04_3rd", "t": 300, "label": "第 3 拍光譜：只 drive 兩個極端", "detail": "其餘全 drop（踏入推送／短低 slice／離線 hybrid）", "end": 395}, {"mid": "v04_gear", "t": 427, "label": "2026-12 裝備更新（離開 Selkirk）", "detail": "偏好較軟配新磨砂面之球拍", "end": 522}, {"mid": "v04_5to1", "t": 523, "label": "凌空進攻 vs 落地進攻比例 5:1", "detail": "提醒勿沉迷落地欺敵而忽略凌空主軸", "end": 587}, {"mid": "v04_flick", "t": 587, "label": "反手 Flick 爆發力口令", "detail": "引拍極鬆垂拍頭，擊球瞬間才收緊", "end": 682}, {"mid": "v04_trans", "t": 744, "label": "最重要建議：進網率 70%→80%", "detail": "每局多出 2–4 個發球權，每日專練 1 小時", "end": 795}]}, {"idx": 5, "id": "MgrWmBkq_BA", "title": "Advanced Dinking! Stop Lifting Your Slice 💥🔥", "date": "2026-11-26", "durSec": 710, "views": 55554, "cat": "2A. NVZ 軟球", "tier": "core", "speaker": "Richard", "summary": "單手 Slice 進階兩分法：遲到位 cupped + lift；push shuffle 退線後 1 呎即放鬆手腕放平拍面。", "moments": [{"mid": "v05_chop", "t": 67, "label": "錯誤：向下劈波 → 改直接 lift", "detail": "基礎 cupped wrist 適合遲到位／左腳位", "end": 162}, {"mid": "v05_sail", "t": 194, "label": "為何到位後仍 cupped 會飄高", "detail": "球在身前時拍面朝天導致 sail", "end": 226}, {"mid": "v05_loosen", "t": 226, "label": "關鍵修正：鬆腕放平拍面", "detail": "只鬆角度不 chop，保留兩段隨揮選項", "end": 321}, {"mid": "v05_knife", "t": 397, "label": "隨揮二選一：平推 Knife vs 上挑 Bait", "detail": "同起拍姿勢騙到喜歡 reach flick 的對手", "end": 492}, {"mid": "v05_push", "t": 552, "label": "Push Shuffle 退至線後約 1 呎", "detail": "退越快越遠，時間空間與變招越多", "end": 618}, {"mid": "v05_ronan", "t": 618, "label": "進階變線技巧（Ronan 示範概念）", "detail": "需回看畫面確認拍面轉向", "end": 710}]}, {"idx": 6, "id": "WAdU-9S52Rc", "title": "Reach Then React! Stop Getting Pushed Back At The Net 💥🔥", "date": "2026-11-19", "durSec": 735, "views": 17886, "cat": "2A. NVZ 軟球", "tier": "core", "speaker": "Richard", "summary": "Reach first, recognize second：護住腳前 bubble，被穿破先用 push shuffle+roll 或 slice/short hop。", "moments": [{"mid": "v06_bubble", "t": 76, "label": "腳前 Bubble 概念（高矮皆要 reach）", "detail": "保護腳前空間避免被對手 pierce 逼退", "end": 124}, {"mid": "v06_slice", "t": 124, "label": "凌空 Slice：純手臂推出、寬或兩腳間", "detail": "反手避打 middle，避免空間太迫浮高", "end": 219}, {"mid": "v06_feet", "t": 264, "label": "打兩腳之間如射十二碼", "detail": "卡住愛搶伸手的對手逼出 dead dink", "end": 297}, {"mid": "v06_bump", "t": 297, "label": "凌空 Bump：增距＋易轉 flick", "detail": "膝/小腿高度推得更主動，8-8 關鍵分回 slice", "end": 392}, {"mid": "v06_order", "t": 642, "label": "核心順序：先伸拍再辨認", "detail": "被穿破後用 push shuffle+roll 或 short hop", "end": 735}]}, {"idx": 7, "id": "Lo-gUZ9xbYg", "title": "Two To One! Stop Getting Jammed At Your Body 💥🔥", "date": "2026-11-12", "durSec": 547, "views": 22287, "cat": "2B. NVZ 快手", "tier": "core", "speaker": "Richard", "summary": "Two-to-One 解塞身：Continental 必備，左手輕觸不抓實；向左 2H、中／身／髖留左手變 1H。", "moments": [{"mid": "v07_touch", "t": 106, "label": "準備姿勢：左手輕觸、絕不抓實", "detail": "抓實會導致身體球慢半拍塞死", "end": 201}, {"mid": "v07_slide", "t": 311, "label": "留左手機制：向右／身體讓拍子滑開", "detail": "左手幾乎不做任何動作，髖部同樣有效", "end": 368}, {"mid": "v07_mid", "t": 368, "label": "右邊場關鍵：第 3 板過中線預備 2H", "detail": "轉單手後偏好打 down the line 再滑步", "end": 412}, {"mid": "v07_east", "t": 412, "label": "為何 Continental 近乎必需", "detail": "Eastern 放手後拍面朝開多一拍轉腕", "end": 507}]}, {"idx": 8, "id": "HpJ-00FoKrs", "title": "The BEST Dinking Drill Session! Master Your Dinks", "date": "2026-11-05", "durSec": 584, "views": 20337, "cat": "2A. NVZ 軟球", "tier": "opt", "speaker": "Richard", "summary": "7 組雙邊 Dinking 訓練課表（每組 5–10 分鐘）＋ dead ball 延遲 1 秒 Hold 假動作。", "moments": [{"mid": "v08_d1", "t": 38, "label": "Drill 1：Slice ↔ Slice", "detail": "練 cross step、每拍必 recover", "end": 114}, {"mid": "v08_d2", "t": 114, "label": "Drill 2/3：Roll → Slice（空中優先 push）", "detail": "做完交換共 2 組", "end": 154}, {"mid": "v08_d4", "t": 154, "label": "Drill 4/5：Roll → Short Hop", "detail": "目標全部 wide & short＋腳邊來球", "end": 196}, {"mid": "v08_dur", "t": 196, "label": "建議時長：每組 5–10 分鐘", "detail": "全套 7 組共 35 分鐘至 >1 小時／每邊", "end": 286}, {"mid": "v08_d6", "t": 286, "label": "Drill 6：Roll ↔ Roll（太深改 bump）", "detail": "進階最重要一組；cup + 拍頭微垂", "end": 375}, {"mid": "v08_hold", "t": 375, "label": "The Hold：等 1 秒再落拍出擊", "detail": "針對 dead / short hop 回球凍結對手", "end": 395}, {"mid": "v08_d7", "t": 395, "label": "中路 FH 變化＋Drill 7 Short Hop 交替→Roll", "detail": "原地 drop & go 不亂跨右腳", "end": 490}]}, {"idx": 9, "id": "nkVp5L62N18", "title": "Take the Third Shot EARLY! Instant Transition Pressure", "date": "2026-10-30", "durSec": 585, "views": 24362, "cat": "1. Transition", "tier": "opt", "speaker": "Zach", "summary": "Zach 主講：配 wide/lob serve 搶上升期、零後擺早擊第 3 拍，鎖定未企穩接發球方。", "moments": [{"mid": "v09_zero", "t": 9, "label": "核心：上升期＋零後擺正手", "detail": "比傳統 apex 更壓縮接發球方時間", "end": 77}, {"mid": "v09_lead", "t": 77, "label": "手臂帶身體（勿邊衝邊擊球）", "detail": "否則動量疊加會打太深", "end": 152}, {"mid": "v09_target", "t": 152, "label": "鐵律：只打給接發球方，不打網前已企定者", "detail": "配 wide/lob serve 懲罰換位跑動", "end": 216}, {"mid": "v09_ret", "t": 216, "label": "遇優質深回球 → 放棄 early 轉 drive→drop", "detail": "靈活退回兩段式進網", "end": 311}, {"mid": "v09_drv", "t": 443, "label": "對方衝過擊球點 → 早期 50% Drive", "detail": "對方難以趕及 split-step 截擊", "end": 538}]}, {"idx": 10, "id": "tIPs0Sf8jsk", "title": "CRUSH Your Fourth Shots! More Power, Spin & Depth", "date": "2026-10-23", "durSec": 629, "views": 43578, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "空中第 4 拍四分類：正手 Chariot Whip／反手 Frisbee 閉拍／低位垂直或 Roll+Flick，深度＞速＞旋。", "moments": [{"mid": "v10_chariot", "t": 68, "label": "正手過網高：Chariot Whip 收拍過頭頂", "detail": "鎖核心＋閉拍，防橫掃打長", "end": 163}, {"mid": "v10_frisbee", "t": 193, "label": "反手過網高：Frisbee 延伸（全程閉拍）", "detail": "肚臍高亦適用；高過頭用 2E", "end": 288}, {"mid": "v10_depth", "t": 373, "label": "鐵律：深度＞球速＞旋轉", "detail": "極旋短球只會送對手跨前入網", "end": 468}, {"mid": "v10_wiper", "t": 549, "label": "正手低於網：垂直 Chariot vs 雨刷腕擊", "detail": "對手貼網則軟 roll concede", "end": 584}, {"mid": "v10_hybrid", "t": 584, "label": "反手低於網：Roll + Flick Hybrid", "detail": "對手仍在後場有空間才用", "end": 629}]}, {"idx": 11, "id": "9SmrLJR-ZMw", "title": "Become a WALL! Stop Popping Up Your Pickleball Blocks", "date": "2026-10-13", "durSec": 721, "views": 94323, "cat": "1. Transition", "tier": "core", "speaker": "Richard", "summary": "中場捱打兩步法：miss deep, not high，2H Shovel Push 頂回胸口再 Reset（入網率升至 70–80%）。", "moments": [{"mid": "v11_err", "t": 72, "label": "錯誤：被猛攻第一板硬兜完美 Reset", "detail": "稍誤判力度就浮高送 overhead", "end": 122}, {"mid": "v11_deep", "t": 122, "label": "核心心態：寧深勿高（兩步法）", "detail": "先 push 回胸口攞慢波，第 2 板再 reset", "end": 165}, {"mid": "v11_1h", "t": 165, "label": "單手示範：向前推出而非向上兜", "detail": "對 dead ball 亦坐反手頂胸口", "end": 260}, {"mid": "v11_shovel", "t": 307, "label": "最佳解：雙手 Shovel Push（Jack Munro）", "detail": "左手微調拍面（高平低開），免大力靠肩", "end": 402}, {"mid": "v11_step", "t": 458, "label": "向中踏一步坐全反手（接受寬邊風險）", "detail": "斜線受壓順單一方向推出不橫拉", "end": 553}, {"mid": "v11_stat", "t": 582, "label": "實戰成效：預計 20–30% → 實際 70–80%", "detail": "成功返入回合機率大增", "end": 677}]}, {"idx": 12, "id": "MSVMocSilDY", "title": "Stop Being Late! The Key to Playing Better Pickleball!", "date": "2026-10-06", "durSec": 547, "views": 43318, "cat": "1. Transition", "tier": "core", "speaker": "Richard", "summary": "身前早擊線性第 3 拍：Push/Roll/Slice 統一先向前再向上，失誤寧長勿高。", "moments": [{"mid": "v12_path", "t": 85, "label": "揮拍軌跡：先向前、再向上", "detail": "套用至 Push / Roll / Slice 三種 Drop", "end": 177}, {"mid": "v12_front", "t": 177, "label": "早期準備：身前擊球＋關拍面", "detail": "後拉引拍會令拍面自然打開", "end": 252}, {"mid": "v12_poppy", "t": 186, "label": "為何新世代高彈拍必須更線性", "detail": "Andre Daescu 式向前鏟推", "end": 281}, {"mid": "v12_mid", "t": 324, "label": "中路微升 vs 寬角更平直", "detail": "因中路可用空間較少", "end": 419}, {"mid": "v12_long", "t": 468, "label": "總結：寧長勿高", "detail": "打深只畀對方腰高接，再輕鬆 Reset", "end": 547}]}, {"idx": 13, "id": "oh3Mmk4rSN8", "title": "Two-Handed Backhand Secrets From a Pickleball Pro!", "date": "2026-09-17", "durSec": 667, "views": 32286, "cat": "2B. NVZ 快手", "tier": "opt", "speaker": "Jack Munro + Richard", "summary": "Jack Munro 雙手反手：見球見拍零後擺、副手 70–80% 發力、繞球外側＋打完跟貼廚房線（W6 選修）。", "moments": [{"mid": "v13_70", "t": 66, "label": "發力分工：副手主導 70–80%", "detail": "雙手反手本質是「副手正手」", "end": 104}, {"mid": "v13_see", "t": 104, "label": "Jack 鐵律：同時見球見拍，零後擺", "detail": "2 指放拍背增加穩定減少打框", "end": 199}, {"mid": "v13_pause", "t": 288, "label": "定格自檢：Dink vs Speed-up 零分別", "detail": "Speed-up 目標成功率 >80%", "end": 330}, {"mid": "v13_chain", "t": 330, "label": "動力鏈：雙臂先加速、手腕末端出轉", "detail": "非純腕亦非純臂", "end": 425}, {"mid": "v13_follow", "t": 471, "label": "打完必跟貼廚房線抓 Short Hop", "detail": "勿原地等下一板雙反", "end": 566}, {"mid": "v13_out", "t": 599, "label": "繞球外側刷側上旋（直線亦然）", "detail": "球落地側跳 kick，拉寬小心送 ATP", "end": 667}]}, {"idx": 14, "id": "-1ulovsxwN4", "title": "3 Keys to Master the Transition Zone in Pickleball", "date": "2026-08-24", "durSec": 844, "views": 37902, "cat": "1. Transition", "tier": "core", "speaker": "Richard", "summary": "過渡區 6 步三分法：T1 低拍只 short hop／死亡區禁停／T2 高拍防速球，配 long & slow 長收拍。", "moments": [{"mid": "v14_3rd", "t": 93, "label": "第 3 拍三步曲：留空間、壓低、長而慢", "detail": "長收拍包住球，勿跳起彈身", "end": 181}, {"mid": "v14_read", "t": 181, "label": "對手擊球瞬間讀球速（短回球先跨一步）", "detail": "避免急撲失衡", "end": 276}, {"mid": "v14_t1", "t": 317, "label": "T1（底線內 1–2 步）：低拍只接 short hop", "detail": "肚臍／膝高以上多出界直接放掉", "end": 356}, {"mid": "v14_4opt", "t": 356, "label": "T1 擊球後 4 選 1 進退決策", "detail": "極佳直衝／尚可進 T2／弱留 T1／大高退 1 步", "end": 451}, {"mid": "v14_death", "t": 513, "label": "中間 2 步＝Zone of Death 禁停", "detail": "同時失守腳邊與胸口", "end": 588}, {"mid": "v14_t2", "t": 528, "label": "T2（線後 1–2 步）：高位防速球／反擊", "detail": "2H 如反彈網較線性，1H 較軟", "end": 623}]}, {"idx": 15, "id": "JPl9kgK1aEo", "title": "Create Easy Right Side Offense with Deception", "date": "2026-08-13", "durSec": 878, "views": 16610, "cat": "4. 暫封存", "tier": "later", "speaker": "Zach", "summary": "Zach 主講：右邊欺敵大揮 vs hold（60% chicken wing / off-pace / 內側腳 slice 加速）。", "moments": [{"mid": "v15_off", "t": 157, "label": "正前方退線 → 大揮拍收力 Off-Pace", "detail": "落線後 6 吋迫困難遠距反手 reset", "end": 212}, {"mid": "v15_hold", "t": 212, "label": "短引拍 Hold 速球＋前傾挑 Lob", "detail": "防對手讀引拍幅度", "end": 307}, {"mid": "v15_hip", "t": 495, "label": "破補中強斜線對手：拉穿右臀近邊線", "detail": "配侵略角落 dink 令人 on a string", "end": 590}, {"mid": "v15_edge", "t": 682, "label": "內側腳 Slice 加速（左護框前推）", "detail": "打破中路只能安全 dink 之預期", "end": 777}, {"mid": "v15_cw", "t": 782, "label": "正前方守線＋大揮拍 → Hold 60% 打 Chicken Wing", "detail": "擊球後 Counter, counter, counter", "end": 877}]}, {"idx": 16, "id": "tQwLwZadSAg", "title": "Create Easy Left Side Offense with Deception", "date": "2026-08-06", "durSec": 774, "views": 18671, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "左邊欺敵加速：站位×拍角×落點 20 變招（snap 穿臀 / wrist break / 大揮拍），禁 wrist break 挑 lob。", "moments": [{"mid": "v16_3ang", "t": 75, "label": "左邊正手 3 拍角：Snap / Wrist Break / 大引拍", "detail": "半開放站位不變，全靠拍角騙讀取", "end": 138}, {"mid": "v16_stance", "t": 138, "label": "左邊雙反：Closed vs Open 站位互換", "detail": "打破「閉合＝打直線」慣性", "end": 233}, {"mid": "v16_break", "t": 491, "label": "壓腕折腕延遲讀取滑穿中路／Inside-out", "detail": "配 snap 穿對手臀部滑反手", "end": 586}, {"mid": "v16_lob", "t": 595, "label": "Lob 禁忌：絕不可從 Wrist Break 挑", "detail": "只可從大揮拍或 snap 起挑", "end": 690}]}, {"idx": 17, "id": "YvQHHgWrhEo", "title": "Control the Kitchen with the Short Hop", "date": "2026-07-27", "durSec": 518, "views": 21593, "cat": "2A. NVZ 軟球", "tier": "opt", "speaker": "Richard", "summary": "網前 Short Hop 最後防線：先設腕再動臂，繞球外側打 wide & short（左邊禁 middle）。", "moments": [{"mid": "v17_last", "t": 52, "label": "定位：最後防線（唔係主動第一選擇）", "detail": "兩種觸發：reach 失手／誤判收拍", "end": 123}, {"mid": "v17_wide", "t": 123, "label": "繞波外側打 wide & short", "detail": "失誤偏寬貼邊而不彈深送攻", "end": 177}, {"mid": "v17_preset", "t": 177, "label": "修正舊說：先設腕，再動臂（兩段獨立）", "detail": "左邊幾乎絕不打 middle", "end": 272}, {"mid": "v17_slice", "t": 353, "label": "唔用 short hop：對手打 slice 改退後 roll", "detail": "專剋愛靠 topspin roll 進攻的對手", "end": 448}]}, {"idx": 18, "id": "YULOXu1FLbo", "title": "Master the Two Handed Backhand Roll", "date": "2026-07-20", "durSec": 802, "views": 49673, "cat": "2B. NVZ 快手", "tier": "opt", "speaker": "Richard", "summary": "雙手反手 Roll/Drop：右腕直前不內旋、下肢不動、左手加速至肩，分 45°–60° 高刷與 Linear。", "moments": [{"mid": "v18_pron", "t": 72, "label": "網球式內旋 vs Richard 直前不內旋", "detail": "不內旋 hit box 大，後腳仍能上拉", "end": 167}, {"mid": "v18_legs", "t": 208, "label": "雙腿定住＋零後擺＋左手高速加速至肩", "detail": "右手略握高、左手 1 指貼背 1 指拍底", "end": 303}, {"mid": "v18_angle", "t": 528, "label": "標準高刷 Drop (45°–60°) vs Linear Drop", "detail": "Linear 絕不減速，壓廚房線或略後", "end": 623}, {"mid": "v18_decel", "t": 641, "label": "口訣：絕不減速（失誤寧深勿掛網）", "detail": "左手高速帶動，預設斜線攻反手防 Erne", "end": 736}]}, {"idx": 19, "id": "adeUI21WEh8", "title": "Backhand Dink Training | 3 Drills to Master the Kitchen", "date": "2026-07-13", "durSec": 662, "views": 32666, "cat": "2A. NVZ 軟球", "tier": "core", "speaker": "Richard", "summary": "45 分鐘純反手 3 組課表（Slice 寬步法／Roll 對 Slice／合作型 Bump→Roll）。", "moments": [{"mid": "v19_d1", "t": 65, "label": "Drill 1：Slice 鎖腕低起拍（禁打 middle）", "detail": "避免由上而下 chop；極寬球刻意向上", "end": 160}, {"mid": "v19_d2", "t": 229, "label": "Drill 2：2H Roll 離線斜對角（右腳在前）", "detail": "早壓低起拍；禁 bail out middle", "end": 324}, {"mid": "v19_d3", "t": 507, "label": "Drill 3：合作型 Bump → Roll", "detail": "零手腕純膊頭，壓對手廚房線內側正前", "end": 602}]}, {"idx": 20, "id": "Typnxn4TDLQ", "title": "The Forehand Speed Up Secret: Hit LESS of the Ball", "date": "2026-07-05", "durSec": 481, "views": 39401, "cat": "2B. NVZ 快手", "tier": "core", "speaker": "Richard", "summary": "彈跳後起速：關拍面少吃球面積只擦上半部、低弧頂只升 3 吋，必配 anchor leg。", "moments": [{"mid": "v20_less", "t": 92, "label": "核心物理：少吃球面積＋旋轉抗距離", "detail": "只擦球體上半部，低弧頂只升 ~3 吋", "end": 163}, {"mid": "v20_close", "t": 163, "label": "觸球關拍面（低於膝略開但不真正打開）", "detail": "必配 anchor leg 踏球後方", "end": 258}, {"mid": "v20_2h", "t": 264, "label": "雙手反手鏡像校準＋臂腕並用", "detail": "放開強手先用弱手擺好關拍角度", "end": 359}]}, {"idx": 21, "id": "7pnmM4MBbhM", "title": "The Perfect Fourth Shot Technique (Stop Missing This Shot!)", "date": "2026-06-27", "durSec": 646, "views": 17951, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "第 4 拍關鍵前置判斷：快×高矩陣比較「空中 vs 落地何者較高」，慢浮高彈球退一步等彈。", "moments": [{"mid": "v21_whip", "t": 66, "label": "等彈後：繞球側 Chariot Whip vs 短 Snap", "detail": "對手迫近用短 Snap 保準備姿勢", "end": 133}, {"mid": "v21_high", "t": 133, "label": "總原則：空中 vs 落地何者較高就用邊邊", "detail": "快高空中攻；慢浮高彈退一步等彈", "end": 228}, {"mid": "v21_back", "t": 546, "label": "判斷矩陣：高×速四象限", "detail": "慢低球與快低球皆空中讓步 concede", "end": 641}]}, {"idx": 22, "id": "Se7osLZVZQY", "title": "Live Drilling Changed My Game", "date": "2026-06-20", "durSec": 666, "views": 19088, "cat": "0. 跨區底盤", "tier": "core", "speaker": "Richard", "summary": "Live Drilling 方法論：四階 Progression（靜態→移動→可搶攻→70% 活分）＋模擬實戰第 3 拍。", "moments": [{"mid": "v22_prog", "t": 37, "label": "Key 1：四階 Progression（靜態→移動→可搶攻→70%）", "detail": "靜態定點只用於剛學新球種", "end": 132}, {"mid": "v22_70", "t": 289, "label": "Focused Live Play：70% 打目標區留 30% 隨機", "detail": "保持誠實防偷襲", "end": 384}, {"mid": "v22_waist", "t": 418, "label": "Live Reset：故意打爛球讀對手拍面", "detail": "較高球留後方，腰高以上皆出界", "end": 459}, {"mid": "v22_30m", "t": 459, "label": "每日 30 分鐘 Live Third Shot 模擬回發球", "detail": "打完必跟進網前打完該分", "end": 554}]}, {"idx": 23, "id": "FIttQxxBY44", "title": "Master the Backhand Roll: More Power, More Spin, More Winners", "date": "2026-06-12", "durSec": 696, "views": 33279, "cat": "2B. NVZ 快手", "tier": "opt", "speaker": "Richard", "summary": "1H BH Roll 三點體系（扭油門預關拍）：持拍肩→中路底線內 1 呎→短角廚房，3.5→5.0 進階。", "moments": [{"mid": "v23_throt", "t": 64, "label": "低於網才 Roll；電單車扭油門預關拍面", "detail": "主臂向上微腕；高過網直接 slap", "end": 123}, {"mid": "v23_plane", "t": 123, "label": "變軌控速：low→high→low 壓腳", "detail": "對手近網慢揮少吃球、深底線大揮重旋", "end": 218}, {"mid": "v23_3spot", "t": 301, "label": "三點迫顧兩點：持拍肩 → 中路 → 短角", "detail": "依 3.5→進階→5.0 逐層解鎖", "end": 396}]}, {"idx": 24, "id": "wu1G226URsA", "title": "The Complete Guide to Playing the Left Side", "date": "2026-05-30", "durSec": 731, "views": 45077, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "左邊完整攻略：中路↔寬線 1 步、接 slice 左腳退 6 吋清空間、對比 dinking 與 4 落點。", "moments": [{"mid": "v24_clear", "t": 175, "label": "接 Slice 左腳退 6 吋清空間", "detail": "中路↔寬線移動箱僅 1 步", "end": 270}, {"mid": "v24_2h", "t": 315, "label": "雙手反手：沉腿＋拍頭朝下＋簡潔推送", "detail": "先等一拍勿趕忙 pop-up", "end": 410}, {"mid": "v24_con", "t": 454, "label": "4 落點 × 對比 dinking（勿硬 roll-to-roll）", "detail": "長手怪改 50/50 內腳 slice", "end": 549}]}, {"idx": 25, "id": "fYD0ta7xn9Y", "title": "Master the Forehand Counter in Pickleball: The #1 Skill for good Hands", "date": "2026-05-22", "durSec": 639, "views": 61889, "cat": "2B. NVZ 快手", "tier": "core", "speaker": "Richard", "summary": "Continental 正手 Counter：set-move-hit 鎖腕轉肩＋微幅 pointer motion 拍頭對齊球高。", "moments": [{"mid": "v25_pong", "t": 100, "label": "Continental 問題 → 乒乓正手 unit turn", "detail": "鎖腕 felt very stiff，轉肩帶臂加速", "end": 195}, {"mid": "v25_smh", "t": 313, "label": "鐵律順序：先 set、再 move、最後 hit", "detail": "切忌邊移動邊設手腕", "end": 376}, {"mid": "v25_ptr", "t": 376, "label": "進階微幅 Pointer Motion（拍頭對齊球高）", "detail": "高高／中中／低低，只需 teeny bit", "end": 471}, {"mid": "v25_cont", "t": 549, "label": "Continental 正手容易失準主因", "detail": "多因亂用手腕；右場遲少少就飛界", "end": 639}]}, {"idx": 26, "id": "aR_EMjjSo4E", "title": "The OFF BALL Secret to Winning Firefights in Pickleball", "date": "2026-05-14", "durSec": 547, "views": 11853, "cat": "3. 換拍檔雙打", "tier": "core", "speaker": "Richard", "summary": "無球 Firefight（佔比賽 50%）：拍頭直指對手、向中滲半步塞中路，寧失身後直線。", "moments": [{"mid": "v26_lazy", "t": 69, "label": "頭號大錯：對轟兩板後拍頭垂低", "detail": "即時淪為無效球員", "end": 93}, {"mid": "v26_point", "t": 93, "label": "拍頭直指正在對轟的對手＋向中半步", "detail": "唔好追球速，直接盯對手", "end": 188}, {"mid": "v26_pack", "t": 290, "label": "斜線對轟經面前 → creep middle 執變向", "detail": "右邊右手重度反手；左撇亦可全反手牆", "end": 385}, {"mid": "v26_behind", "t": 455, "label": "核心口訣：寧失身後直線，絕不失中路", "detail": "一直被打中變向球即代表企錯位", "end": 547}]}, {"idx": 27, "id": "LgS-Y3XmAEQ", "title": "The PERFECT Poach in Pickleball! Win More Points at the Net", "date": "2026-05-09", "durSec": 605, "views": 15461, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "完美搶點 Poach：拍檔寬位＋慢高球零引拍 1 步 snap；右邊反手只抓對手放單手 slice。", "moments": [{"mid": "v27_noback", "t": 133, "label": "正手搶點：1 大步蹬出＋零引拍 snap", "detail": "只抓拍檔寬位＋中路慢高球", "end": 228}, {"mid": "v27_slice", "t": 552, "label": "右邊反手搶點：只抓對手放單手 slice", "detail": "雙反上拍絕不搶；飄打遠側斜線", "end": 572}, {"mid": "v27_fhbh", "t": 572, "label": "打完即銜接反手（FH→BH / BH→BH）", "detail": "防補中改打身後／胸口", "end": 605}]}, {"idx": 28, "id": "dHP5x4ti6Xo", "title": "Stop Ball Watching You’re Costing Your Team Points", "date": "2026-05-04", "durSec": 601, "views": 27275, "cat": "3. 換拍檔雙打", "tier": "core", "speaker": "Richard", "summary": "無球盯球與站位：Full vs Half Track；嚴守他在內我在外、他在外我在內，杜絕中路卡車通道。", "moments": [{"mid": "v28_track", "t": 58, "label": "Full Track vs Half Track 盯球法", "detail": "拍檔退離線時必改回 Full Track", "end": 153}, {"mid": "v28_press", "t": 314, "label": "拍檔寬位 → 進中 1 步做 Pressure Player", "detail": "拍檔中路 → 外擴做 The Wall 顧改線/Erne", "end": 409}, {"mid": "v28_truck", "t": 475, "label": "口訣：他在內我在外、他在外我在內", "detail": "杜絕重疊覆蓋及讓出中路卡車通道", "end": 570}]}, {"idx": 29, "id": "Wd-VFvM4qAA", "title": "Stop Slicing Every Dink… BUMP It Instead (More Pressure, More Wins)", "date": "2026-04-28", "durSec": 525, "views": 33838, "cat": "2A. NVZ 軟球", "tier": "core", "speaker": "Richard", "summary": "空中 Bump 取代企穩 Slice（0%→50%+）：鎖腕全靠膊頭推去腳間／半區中段，絕不貪寬。", "moments": [{"mid": "v29_fwd", "t": 119, "label": "Bump 兩階段：拍尖指前按高度 hinge", "detail": "開始揮拍即鎖腕純靠膊頭", "end": 214}, {"mid": "v29_mid", "t": 304, "label": "落點只打半區中段與雙腳之間", "detail": "嚴禁打寬（關拍風險高兼送角度）", "end": 399}, {"mid": "v29_50", "t": 442, "label": "使用率 0%→50%+；移動失位仍用 slice", "detail": "加 pace 加 reach 破雙手 roller", "end": 525}]}, {"idx": 30, "id": "Mi7i1NS2vqQ", "title": "Raise Your Floor FAST (Stop Playing Inconsistent Pickleball)", "date": "2026-04-23", "durSec": 747, "views": 24148, "cat": "0. 跨區底盤", "tier": "core", "speaker": "Richard", "summary": "Raise Your Floor：極簡托底（Mush Drive 胸口→45° Push Drop），9-9 關鍵分絕不落地起板。", "moments": [{"mid": "v30_45", "t": 201, "label": "無手腕 45° Push Drop 走上網", "detail": "不往上撈亦不平推", "end": 287}, {"mid": "v30_mush", "t": 287, "label": "極簡過渡：無揮拍 Mush Drive 瞄胸口", "detail": "不給力量借力，穩定過網", "end": 382}, {"mid": "v30_99", "t": 400, "label": "關鍵分禁令：9-9 絕不落地起板", "detail": "改 push/slice 調動腳步等對手自爆", "end": 495}]}, {"idx": 31, "id": "8qz235sZn5w", "title": "Master the Short Hop in Pickleball (Complete Breakdown)", "date": "2026-04-09", "durSec": 781, "views": 24136, "cat": "1. Transition", "tier": "core", "speaker": "Richard", "summary": "過渡區 Short Hop 全拆解：越前越折、越後越拗、出拍零腕肘，閉拍送 inside foot 防 Erne。", "moments": [{"mid": "v31_grip", "t": 52, "label": "握拍：網前 Continental / 後場 Richard 用 Eastern", "detail": "利用球落地明顯減速優勢", "end": 147}, {"mid": "v31_in", "t": 360, "label": "Up Zone 壓 inside foot 防 Erne", "detail": "太軟太短的 roll 不應 short hop", "end": 455}, {"mid": "v31_semi", "t": 457, "label": "正手需 semi-closed＋閉拍禁 inside-out", "detail": "防旋轉滑出拍面", "end": 552}, {"mid": "v31_rule", "t": 738, "label": "口訣：越前越折、越後越拗（出拍零腕肘）", "detail": "反手可 open，拍放到幾乎貼地", "end": 781}]}, {"idx": 32, "id": "8FuZF-bzi7c", "title": "The Right Way to Handle Balls Behind You in Pickleball", "date": "2026-04-04", "durSec": 701, "views": 25819, "cat": "1. Transition", "tier": "opt", "speaker": "Richard", "summary": "救身後球：底線 30–50% mush 或高吊 slice 後大退；網前 hinge wrist 純擋去中間後 reach/pivot。", "moments": [{"mid": "v32_mush", "t": 60, "label": "底線身後：Mush Drive 瞄腰腹離網 6 吋", "detail": "初學或防 drop 改高吊 open-face slice", "end": 155}, {"mid": "v32_height", "t": 187, "label": "底線防守：高吊 open-face slice＋大退後", "detail": "打完一板即大大退後重整再入陣", "end": 282}, {"mid": "v32_hinge", "t": 355, "label": "網前身後：hinge wrist 開拍＋極低純 block", "detail": "禁打直線送 Erne，壓內側腳", "end": 450}, {"mid": "v32_pivot", "t": 570, "label": "鐵律：絕不連續兩板被打穿身後", "detail": "好球 reach in；浮球或不肯定一律 pivot", "end": 665}]}, {"idx": 33, "id": "X9_vUwMjSwc", "title": "How to Become an Elite Dinker | Control the Kitchen", "date": "2026-03-16", "durSec": 669, "views": 43315, "cat": "2A. NVZ 軟球", "tier": "opt", "speaker": "Zach", "summary": "Zach 主講：讀自己打出去的球（read your own ball），確認逼出 dead ball 先退半步進攻。", "moments": [{"mid": "v33_bump", "t": 104, "label": "破 aggressive topspin：空中 bump 混中寬", "detail": "高於網即攻中線內側", "end": 199}, {"mid": "v33_read", "t": 498, "label": "核心：讀自己球質迫出 dead ball 再進攻", "detail": "對純 slice 可提早退半步 early prep", "end": 593}, {"mid": "v33_in", "t": 608, "label": "撈唔到靚波：short hop 壓 inside foot", "detail": "打完坐重反手封死角度", "end": 669}]}, {"idx": 34, "id": "nYQxmcDYgEg", "title": "How to Hit the Perfect Flick in Pickleball", "date": "2026-03-09", "durSec": 498, "views": 30619, "cat": "2B. NVZ 快手", "tier": "opt", "speaker": "Richard", "summary": "完美 Flick：破除 advanced poke，屈髖零後擺純手腕 45° 刷球外側，任何方向都內捲控線。", "moments": [{"mid": "v34_poke", "t": 2, "label": "破除直推式進階戳球", "detail": "零弧線易出界，無法處理低球", "end": 97}, {"mid": "v34_45", "t": 233, "label": "不論打邊都以 45° 刷球外側內捲", "detail": "屈髖推臀，無蓄力純手腕（與 roll 相反）", "end": 328}, {"mid": "v34_12", "t": 401, "label": "解放 ~12 種落點（風險低於落地起速）", "detail": "凌空擊點高，反應時間更短", "end": 496}]}, {"idx": 35, "id": "uF-Uthd1SOk", "title": "Pivoting: The Ultimate Defense in Pickleball", "date": "2026-03-04", "durSec": 620, "views": 25339, "cat": "2A. NVZ 軟球", "tier": "core", "speaker": "Richard", "summary": "Pivoting 轉軸防守：hold 死球或中路 reach 時退內側腳 6 吋面向場中，最多守 2 拍。", "moments": [{"mid": "v35_6in", "t": 63, "label": "退內側腳約 6 吋面向場中（Wall Effect）", "detail": "三角形將身體球導回場中央", "end": 149}, {"mid": "v35_flow", "t": 149, "label": "動態 Flow State 與兩觸發（hold／中路 reach）", "detail": "普通 dink 不需 pivot；解除即回線上", "end": 244}, {"mid": "v35_loose", "t": 328, "label": "右邊場擺 loose two 達成 two-to-one", "detail": "斜退角度多 2 呎緩衝", "end": 423}, {"mid": "v35_2shot", "t": 471, "label": "最多守 1–2 拍即回線上恢復進攻", "detail": "切忌長期滯留防守姿勢", "end": 566}]}, {"idx": 36, "id": "CXOrtlBHLaA", "title": "Stop Getting Picked On in Pickleball (Do THIS Instead)", "date": "2026-02-20", "durSec": 634, "views": 5922, "cat": "3. 換拍檔雙打", "tier": "core", "speaker": "Zach", "summary": "Zach 主講：右邊正手被針對禁推直線；打內側腳導回拍檔，前傾就同動作膝→肩／耳挑 lob。", "moments": [{"mid": "v36_in", "t": 95, "label": "禁推直線送 Erne：打正前方對手內側腳", "detail": "going with the ball 導球回拍檔", "end": 190}, {"mid": "v36_lob", "t": 397, "label": "反攻挑 Lob：同於 dink 動作同側膝→肩／耳", "detail": "對手前傾時挑直線反手頭頂或 T 字位", "end": 492}, {"mid": "v36_bhoh", "t": 500, "label": "雙落點＋雙人橫移讓拍檔正手接管", "detail": "2026 最安全創造進攻方式", "end": 595}]}, {"idx": 37, "id": "rS_iystVIXE", "title": "How to Attack Drives & Beat Bangers in Pickleball", "date": "2026-02-12", "durSec": 740, "views": 63634, "cat": "2B. NVZ 快手", "tier": "core", "speaker": "Richard", "summary": "接 Drive 反擊：鎖腕拍平、手肘屈→直直插 back third；中路踏步全反手、角位預載 2H。", "moments": [{"mid": "v37_back3", "t": 207, "label": "落點目標：對手腳下後三分一場區", "detail": "高 drive 伸直微壓，低 drive 完全打平", "end": 266}, {"mid": "v37_elbow", "t": 266, "label": "1H 反手：鎖腕拍平、手肘屈→直", "detail": "力量由對手提供，不用膊頭", "end": 326}, {"mid": "v37_2h", "t": 326, "label": "2H 預載：左邊角位／右邊對方右邊才用", "detail": "絕不拉過身後", "end": 421}, {"mid": "v37_pack", "t": 423, "label": "中路 Drive 踏步全反手", "detail": "最高威脅優先原則", "end": 518}]}, {"idx": 38, "id": "eLgRYPTWemE", "title": "Master the Fourth Shot in Pickleball (The 3 Shots That Win Points)", "date": "2026-02-05", "durSec": 561, "views": 22196, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "進攻第 4 拍三招：Chariot Whip、Sweep Volley、退後 Snap，接受連打 3–6 板磨出浮球。", "moments": [{"mid": "v38_chariot", "t": 80, "label": "第 1 招：Chariot Whip（低於網向上刷）", "detail": "不橫掃包拍，壓落對手腳邊", "end": 175}, {"mid": "v38_sweep", "t": 187, "label": "第 2 招：Sweep Volley（高位單一平面）", "detail": "拍尖微傾、後擺略過 90°、核心腿肩發力", "end": 282}, {"mid": "v38_snap", "t": 370, "label": "第 3 招：退一步＋正手 Snap（接死球）", "detail": "極低貼網難 counter", "end": 465}, {"mid": "v38_6shot", "t": 553, "label": "無私心 concede，連打 3–6 板磨浮球", "detail": "唔好因 ego 硬攻好球", "end": 561}]}, {"idx": 39, "id": "P5T8NvADPCs", "title": "The Only 3 Drop Locations You Need in Pickleball", "date": "2026-01-31", "durSec": 676, "views": 25091, "cat": "1. Transition", "tier": "core", "speaker": "Richard", "summary": "Drop 唯三落點：中路±2 呎／斜線外腳反手／右大外角擠對方右邊右手球員左腳前 6 吋。", "moments": [{"mid": "v39_mid", "t": 73, "label": "落點 1：中路 ±2 呎（網最低、鎖角度）", "detail": "原片 00:27 口誤說 kitchen line，實指中線", "end": 168}, {"mid": "v39_out", "t": 181, "label": "落點 2：斜線外側腳反手（空間大易 roll）", "detail": "打完注意回守短角", "end": 276}, {"mid": "v39_6in", "t": 473, "label": "落點 3：右大外角→對方左腳前 6 吋", "detail": "僅限 wide right 發起；遇 lefty 換鏡像", "end": 568}]}, {"idx": 40, "id": "4X6v_w-ehNI", "title": "Modern Pickleball The Full Recap", "date": "2026-01-26", "durSec": 490, "views": 8931, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "Modern Pickleball 總結：調和 P1 主動 reach vs P2 危球退步；55–60% 優勢套路贏比賽。", "moments": [{"mid": "v40_harm", "t": 50, "label": "正式調和 P1 主動 reach vs P2 危球退步", "detail": "主動不退，送死球／對手 reach 才退 1 步", "end": 145}, {"mid": "v40_55", "t": 334, "label": "心態：整場抓 55–60% 套路即贏比賽", "detail": "被封先換落點與 off-pace", "end": 429}]}, {"idx": 41, "id": "12trzTov0Z0", "title": "Modern Pickleball Part 4: The Future of the Third Shot", "date": "2026-01-19", "durSec": 605, "views": 24649, "cat": "1. Transition", "tier": "opt", "speaker": "Richard", "summary": "Modern PB P4：Hybrid Heavy Roll 第 3 拍（線性往前壓旋、過網 3–6 吋、寬角破換位）。", "moments": [{"mid": "v41_lin", "t": 78, "label": "核心關鍵字：Linear 往前壓旋", "detail": "過網不超過 3–6 吋", "end": 114}, {"mid": "v41_semi", "t": 114, "label": "正手半封閉短揮低收；反手壓更低", "detail": "大膽打極寬角破換位對手", "end": 209}, {"mid": "v41_3pt", "t": 497, "label": "每局偷 2–3 分免費分（4.0+ 必學）", "detail": "對手未企穩難 Erne", "end": 592}]}, {"idx": 42, "id": "YTC7b2uRSMM", "title": "Modern Pickleball Part 3: Aggressive Teams Win", "date": "2026-01-12", "durSec": 574, "views": 10076, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "Modern PB P3：先發動進攻已成正期望值（>50%），破側滑用 off-pace＋寬球 4 選。", "moments": [{"mid": "v42_off", "t": 337, "label": "破愛側滑者：慢速重旋 Off-Pace", "detail": "失誤先改落點與速度勿即退守", "end": 414}, {"mid": "v42_wide", "t": 414, "label": "大角度寬球 4 選：直線／中／重斜／Lob", "detail": "註：逐字稿 09:06 尾段截斷", "end": 509}]}, {"idx": 43, "id": "LkROjlE0DG4", "title": "Modern Pickleball Part 2: How Backing Up Gives You Time And Control", "date": "2026-01-07", "durSec": 756, "views": 13933, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "Modern PB P2：危球微退 12–18 吋換時間避打臉，配雙手反手守邊線角度。", "moments": [{"mid": "v43_back", "t": 331, "label": "危球微退 12–18 吋（破舊式死守線）", "detail": "避高彈新拍砸肩臉及 scorpion 失誤", "end": 426}, {"mid": "v43_2h", "t": 532, "label": "退後必配雙手反手守邊線角度", "detail": "否則單手直線太弱會被狂打", "end": 627}]}, {"idx": 44, "id": "IfFIXSI1u9o", "title": "Modern Pickleball Part 1: Reaching the Right Way at the Kitchen", "date": "2026-01-02", "durSec": 650, "views": 20661, "cat": "4. 暫封存", "tier": "later", "speaker": "Richard", "summary": "Modern PB P1：主動貼線 reach（反手肩推 bump 變向），遇軟死球放彈地轉軸 roll + hold。", "moments": [{"mid": "v44_bump", "t": 324, "label": "2026 新式反手肩推 Bump 變向中／直線", "detail": "鎖腕純靠膊頭，偽裝 flick 起拍", "end": 419}, {"mid": "v44_dead", "t": 430, "label": "遇軟死球不硬撈空中 → 退轉軸 roll + hold", "detail": "循環壓迫奪回時間", "end": 525}]}], "weeks": [{"id": "w1", "code": "W1", "title": "中場捱打兩步法＋Transition 企位", "roi": "最高 ROI（70%→80% 進網率）", "primaryCue": "唯一主焦點：中場被猛攻第 1 板，一律用 2H Shovel Push 頂回胸口（寧深勿高），唔停中間 2 步死亡區。", "primaryClips": [{"v": 11, "m": "v11_deep", "note": "#11 寧深勿高兩步法"}, {"v": 11, "m": "v11_shovel", "note": "#11 2H Shovel Push"}, {"v": 14, "m": "v14_death", "note": "#14 死亡區禁停"}], "why": "進網率由 70% 升至 80%，每局多出 2–4 個發球權（#04）；中場第 1 板強求完美 Reset 最易浮高送 Overhead。", "steps": [{"id": "w1_shovel", "text": "主練：中場低／高球第 1 板用 2H Shovel Push（左手調拍面：高平、低開）頂回胸口。"}, {"id": "w1_t1t2", "text": "配合：T1（底線內 1–2 步）拍長放低；T2（線後 1–2 步）拍長舉高；中間 2 步唔停。"}, {"id": "w1_out", "text": "輔助：中場高快球（過網 >3–4 吋且快）拍子留低不動放界外。"}], "supportClips": [{"v": 14, "m": "v14_t1", "note": "#14 T1 低拍 Short Hop"}, {"v": 14, "m": "v14_t2", "note": "#14 T2 高拍防速球"}, {"v": 3, "m": "v03_outball", "note": "#03 高快球 >3–4 吋放界"}, {"v": 4, "m": "v04_trans", "note": "#04 Transition 第一優先"}], "drillPlan": "【建議實作安排｜依原片原則補齊量化】有拍檔：網前對手連續餵硬球／高死球 3 組 × 12 球，規定第 1 板只准平推對方胸口、第 2 板先 Reset 上網。無固定拍檔／單人：對牆 2.5–3 米連續 2H 平推胸口高標記 3 × 20 下（零向上兜）；Open Play 熱身局只要求自己退後 2 步唔停死亡區。", "check": "錄 10 球：觸球前定格睇「拍頭有無向上兜？」同「雙腳有無停喺中間 2 步死亡區？」。", "gate": {"label": "過關門檻：最近 20 次中場受攻第 1 板，做到「唔浮高送扣殺」≥ 16 次（80%）。", "mode": "ratio", "targetNum": 16, "targetDen": 20, "unit": "次中場第 1 板無浮高"}}, {"id": "w2", "code": "W2", "title": "Drop 落點＋過渡區 Short Hop", "roi": "穩定上到網・鎖角度", "primaryCue": "唯一主焦點：第 3 拍「身前先向前再向上」，優先落中路 ±2 呎或對方反手外腳（失誤寧長勿高）。", "primaryClips": [{"v": 12, "m": "v12_path", "note": "#12 身前先向前再向上"}, {"v": 39, "m": "v39_mid", "note": "#39 落點 1：中路鎖角度"}, {"v": 39, "m": "v39_6in", "note": "#39 右大外角→左腳前 6 吋"}], "why": "「the angle you give is the angle you get」；中路網最低 2 吋且鎖角度。球落地明顯減速，比硬撈空中穩定。", "steps": [{"id": "w2_drop", "text": "主練：Drop 先瞄中路 ±2 呎與斜線反手外腳；右大外角加練打對方右手球員左腳前 6 吋。"}, {"id": "w2_linear", "text": "配合：擊球點放身前、拍面略關、先向前再向上，絕不後拉打開拍面。"}, {"id": "w2_sh", "text": "輔助：過渡區 Short Hop 越前越折、越後越拗，出拍時手腕與手肘零動作。"}], "supportClips": [{"v": 39, "m": "v39_out", "note": "#39 落點 2：斜線外腳"}, {"v": 12, "m": "v12_long", "note": "#12 失誤寧長勿高"}, {"v": 31, "m": "v31_rule", "note": "#31 越前越折越後越拗"}, {"v": 31, "m": "v31_semi", "note": "#31 正手閉拍禁 inside-out"}], "drillPlan": "【建議實作安排｜依原片原則補齊量化】有拍檔：從底線接模擬回發球打第 3 拍（中路 10 球＋斜線外腳 10 球＋右外角 10 球），每球跟進至 T1/T2。單人／Open Play：場上放錐桶或以球筒標記中線 ±2 呎練拋球落地 Drop 3 × 15 球；實戰先放棄強求貼網，只驗收「唔浮高、唔掛網」。", "check": "錄 10 球第 3 拍與 Short Hop：定格睇「觸球瞬間拍面有無朝天？」同「手腕有無喺揮拍中途偷郁？」。", "gate": {"label": "過關門檻：連續 20 球第 3 拍，安全進廚房或對方僅腰高接 ≥ 15 球（75%）。", "mode": "ratio", "targetNum": 15, "targetDen": 20, "unit": "球有效第 3 拍"}}, {"id": "w3", "code": "W3", "title": "NVZ 防守免死（Continental 專屬）", "roi": "解塞身＋止住正手飛界", "primaryCue": "唯一主焦點：網前準備姿勢左手「只掂唔抓實（just touching）」——向左抓實 2H，中／身／髖原地留手滑開變 1H。", "primaryClips": [{"v": 7, "m": "v07_touch", "note": "#07 左手輕觸不抓實"}, {"v": 7, "m": "v07_slide", "note": "#07 滑開變 1H 機制"}, {"v": 25, "m": "v25_smh", "note": "#25 Continental 正手 set-move-hit"}], "why": "Continental 支援零轉腕 2-to-1；但拍面天生偏開，正手一甩手腕必飛界，左手抓實則身體球慢半拍塞死。", "steps": [{"id": "w3_2to1", "text": "主練：準備姿勢左手輕觸拍肩；向左抓實 2H、身體／右髖放開拍子順滑變 1H。"}, {"id": "w3_fh", "text": "配合：Continental 正手 Counter 嚴守 set → move → hit＋鎖腕轉肩＋極微 pointer。"}, {"id": "w3_drv", "text": "輔助：胸前平直 Drive 用 1H 肘伸插 back third；離網一步下墜 Drive 改 2H tip-down push volley。"}], "supportClips": [{"v": 25, "m": "v25_ptr", "note": "#25 微幅 Pointer 對齊球高"}, {"v": 37, "m": "v37_elbow", "note": "#37 1H 接 Drive 肘伸"}, {"v": 37, "m": "v37_back3", "note": "#37 目標插後三分一"}, {"v": 1, "m": "v01_tip_down", "note": "#01 離網一步 2H tip down"}], "drillPlan": "【建議實作安排｜依原片原則補齊量化】有拍檔：拍檔不預告方向射 20 球（隨機直線／身體／正手），每 10 球輪換；專計身體球能否順利轉 1H 擋出界內。單人：對牆 2 米快手連擋，右手 Continental 鎖腕，左手只輕觸拍肩並每 5 球做 1 次滑開轉 1H 空揮模擬。", "check": "定格睇準備動作：左手手指有冇扣死拍柄？正手 Counter 有冇邊移動邊先改手腕角度？", "gate": {"label": "過關門檻：最近 20 球身體／胸腹／右髖突襲快球，順利轉 1H 擋回界內 ≥ 15 球（75%）。", "mode": "ratio", "targetNum": 15, "targetDen": 20, "unit": "球身體快球成功化解"}}, {"id": "w4", "code": "W4", "title": "NVZ 軟球搶時間：空中 Bump 主修", "roi": "破雙反 Roller（已減負聚焦）", "primaryCue": "唯一主焦點：企穩面對 Topspin Roller，用鎖腕純膊頭 Bump 壓去對手雙腳間／半區中段（絕不貪寬）。", "primaryClips": [{"v": 29, "m": "v29_fwd", "note": "#29 Bump 拍尖指前鎖腕"}, {"v": 29, "m": "v29_mid", "note": "#29 只打腳間絕不貪寬"}], "why": "舊版企穩仲用空中 slice 會送死球畀雙反 roller；Bump 加 pace 同 reach（Richard 使用率由 0%→50%+）。*已將原 W4 減負：Pivot 與退線鬆腕 Slice 列為輔助，等 Bump 穩先開。*", "steps": [{"id": "w4_bump", "text": "主練：企穩接空中 dink/roll → 拍尖指前、按高度預先 hinge，出拍鎖腕純膊頭推壓腳間。"}, {"id": "w4_reach", "text": "配合：reach first, recognize second（先伸拍護住 bubble 再判斷）。"}, {"id": "w4_aux1", "text": "輔助 A（穩後先開）：遇軟球 push shuffle 退線後 1 呎，鬆腕放平拍面停止盲目抬波。"}, {"id": "w4_aux2", "text": "輔助 B（穩後先開）：遇對手 hold 死球／中路 reach 退內側腳 6 吋 pivot（最多 2 拍）。"}], "supportClips": [{"v": 6, "m": "v06_order", "note": "#06 Reach first, recognize second"}, {"v": 5, "m": "v05_loosen", "note": "#05 退後鬆腕停止抬波"}, {"v": 5, "m": "v05_knife", "note": "#05 Knife 穿透 vs Bait 誘餌"}, {"v": 5, "m": "v05_push", "note": "#05 Push Shuffle 退 1 呎"}, {"v": 35, "m": "v35_6in", "note": "#35 退 6 吋 Pivot 防守牆"}], "drillPlan": "【建議實作安排｜依原片原則補齊量化】有拍檔：合作型 3 × 3 分鐘（參考 #19 Drill 3），對方退半步持續輕 roll，你全部用零手腕 Bump 壓進對方廚房線內側腳間。無拍檔／Open Play：斜線 dink 時規定自己「企穩就唔准用 slice，至少試 10 次空中 bump」，打失就默記係貪寬抑或甩手腕。", "check": "側面錄 10 球 Bump：確認出拍瞬間手腕無 flick／snap，而且落點唔超過對方外側邊線。", "gate": {"label": "過關門檻：最近 20 球企穩空中接來球，用 Bump 安全落進對方廚房腳間（無失誤／唔送大高球）≥ 14 球（70%）。", "mode": "ratio", "targetNum": 14, "targetDen": 20, "unit": "球有效 Bump"}}, {"id": "w5", "code": "W5", "title": "換拍檔零默契雙打站位", "roi": "陌生拍檔即刻省失分", "primaryCue": "唯一主焦點：拍檔對轟 Firefight 時，拍頭直指對手、向中滲半步塞中路（寧失身後直線，絕不失中路）。", "primaryClips": [{"v": 26, "m": "v26_point", "note": "#26 拍頭直指對手＋向中半步"}, {"v": 26, "m": "v26_behind", "note": "#26 塞中路寧失直線"}, {"v": 28, "m": "v28_truck", "note": "#28 他在內我在外原則"}], "why": "Open Play 無固定暗號，但無球站位同拍頭高度 100% 由你自己控制，即刻杜絕中路「卡車通道」同被變向球打中。", "steps": [{"id": "w5_ff", "text": "主練：拍檔對轟期間全程保持拍頭指住對手、絕不墮低變懶散姿勢。"}, {"id": "w5_sync", "text": "配合：拍檔寬位即進中 1 步；拍檔中路即外擴；拍檔退離線切回 Full Track。"}, {"id": "w5_tgt", "text": "輔助：右邊正手被針對（拍檔幫唔到）禁推直線送 Erne，改壓正前方對手內側腳導回拍檔。"}], "supportClips": [{"v": 26, "m": "v26_lazy", "note": "#26 禁拍頭垂低懶散"}, {"v": 28, "m": "v28_press", "note": "#28 拍檔寬／中聯動站位"}, {"v": 36, "m": "v36_in", "note": "#36 內側腳導回拍檔"}, {"v": 36, "m": "v36_lob", "note": "#36 同動作膝→肩／耳 Lob"}], "drillPlan": "【建議實作安排｜依原片原則補齊量化】無固定拍檔最適合直接喺 Open Play 實戰練：每局只睇自己無球站位（拍檔一打寬就默唸「進中」、拍檔一開轟就檢查「拍頭指對手」）；每次換邊或死球自檢 1 次有無與拍檔疊埋一邊。", "check": "如有機會叫場邊朋友用手機錄 1 局 5 分鐘：快轉只睇你「無球嗰 50% 時間」拍頭有冇垂低。", "gate": {"label": "過關門檻：連續 15 次拍檔 Firefight 或寬位 dink 中，無出現拍頭垂低或疊位露卡車通道 ≥ 12 次（80%）。", "mode": "ratio", "targetNum": 12, "targetDen": 15, "unit": "次無球企位到位"}}, {"id": "w6", "code": "W6", "title": "進攻武器 2 選 1（推薦先學 2H Roll）", "roi": "收斂高穩定主動得分", "primaryCue": "唯一主焦點：本週只揀 1 件武器——推薦 2H Roll/Drop（見球見拍零後擺、右腕不內旋、左手加速至肩，打完貼線跟進）。", "primaryClips": [{"v": 18, "m": "v18_pron", "note": "#18 2H 右腕不內旋"}, {"v": 13, "m": "v13_see", "note": "#13 Jack：見球見拍零後擺"}, {"v": 13, "m": "v13_pause", "note": "#13 定格偽裝與 80% 門檻"}], "why": "一次裝多件進攻武器只會大爆失誤；2H Roll 與 W1/W3 雙手系統共用底盤。若你較少用雙反滾球，才改揀備選 #20 少吃球起速。", "steps": [{"id": "w6_2h", "text": "主練（推薦 A）：2H Roll 保持雙腿不動、左手高速帶至肩、絕不減速，打完即跟貼廚房線。"}, {"id": "w6_alt", "text": "備選 B（替代 A，二選一）：彈跳後起速關拍面只擦上半部（弧頂升 ~3 吋）＋ anchor leg。"}, {"id": "w6_live", "text": "固化：照 #22 四階 Progression 推到 70% 目標區活分，穩定後才配 #08/#19 課表。"}], "supportClips": [{"v": 18, "m": "v18_angle", "note": "#18 高刷 Drop vs Linear"}, {"v": 20, "m": "v20_less", "note": "#20 備選 B：少吃球起速"}, {"v": 19, "m": "v19_d3", "note": "#19 45 分鐘反手課表"}, {"v": 8, "m": "v08_hold", "note": "#08 7 組課表＋1 秒 Hold"}, {"v": 22, "m": "v22_70", "note": "#22 四階 Live Drilling"}], "drillPlan": "【建議實作安排｜依原片原則補齊量化】有拍檔：20 球 2H Roll（一半斜線攻反手、一半打內腳），目標進網率 ≥ 80%，打完必須跟踏 1 步貼線；接續轉入 #22 Stage 4 活分（對手 70% 球餵到你反手）。單人：影對鏡／對牆定格練習「見球見拍零後擺」3 × 15 下。", "check": "錄影於觸球前一刻暫停：檢查 2H Dink 同 2H Speed-up 準備動作是否難以區分（#13 檢驗法）。", "gate": {"label": "過關門檻：最近 20 次所選新武器實戰出手，無掛網且無打長出界 ≥ 16 次（80%）。", "mode": "ratio", "targetNum": 16, "targetDen": 20, "unit": "次出手界內過網"}}], "bhMatrix": [{"sit": "中場被猛攻／高死球第 1 板", "hand": "2H", "cue": "Shovel Push 回胸口，左手控拍面壓低（miss deep, not high）", "ref": {"v": 11, "m": "v11_shovel"}}, {"sit": "離網一步迎擊早打下墜 Drive", "hand": "2H → 1H", "cue": "低球 tip down 左手推；胸口高即放左手轉單手", "ref": {"v": 1, "m": "v01_tip_down"}}, {"sit": "網前準備姿勢＋突襲身體／右髖", "hand": "輕觸 2H → 1H", "cue": "左手只掂不抓；向左抓實 2H，中／身／髖留左手滑開變 1H", "ref": {"v": 7, "m": "v07_slide"}}, {"sit": "網前接胸前平直 Drive", "hand": "1H", "cue": "鎖腕拍平、手肘屈→直，直插 back third（角位才用 2H）", "ref": {"v": 37, "m": "v37_elbow"}}, {"sit": "企穩對付 Topspin Roller", "hand": "1H", "cue": "Bump：拍尖指前，鎖腕純靠膊頭壓腳間（不貪寬）", "ref": {"v": 29, "m": "v29_fwd"}}, {"sit": "遲到位 Dink／移動中救球", "hand": "1H", "cue": "cupped wrist，go down, not up 抬入廚房中段", "ref": {"v": 19, "m": "v19_d1"}}, {"sit": "Push Shuffle 退線後 1 呎接軟球", "hand": "1H", "cue": "鬆腕放平拍面，切 Knife 穿透或 Bait 誘餌", "ref": {"v": 5, "m": "v05_loosen"}}, {"sit": "彈跳死球主動滾球施壓（W6 選修）", "hand": "2H", "cue": "見球見拍、零後擺、右腕不內旋、左手加速至肩＋跟貼線", "ref": {"v": 13, "m": "v13_see"}}], "ifThen": [{"f": "T1（底線內 1–2 步）遇高過膝快球", "t": "放掉判界外", "d": "拍長放低只接 short hop；絕不停中間死亡區", "ref": {"v": 14, "m": "v14_t1"}}, {"f": "中場捱打收到死球或偏高球", "t": "2H Shovel Push 回胸口", "d": "第 1 板 miss deep not high；第 2 板再 reset", "ref": {"v": 11, "m": "v11_shovel"}}, {"f": "中場來球高過網 >3–4 吋且快", "t": "拍子留低不動", "d": "高又慢才舉拍；寧被怪球騙一次再調整", "ref": {"v": 3, "m": "v03_outball"}}, {"f": "離網一步遇早打下墜 Drive", "t": "2H tip-down push volley", "d": "球偏高即 release 轉單手反制搶衝", "ref": {"v": 1, "m": "v01_tip_down"}}, {"f": "雙手準備被射中／胸／右髖", "t": "左手原地不動滑開變 1H", "d": "右場順打直線再滑步全反手", "ref": {"v": 7, "m": "v07_slide"}}, {"f": "Continental 正手接快球反擊", "t": "set → move → hit", "d": "鎖腕轉肩＋極微 pointer 拍頭對齊球高", "ref": {"v": 25, "m": "v25_smh"}}, {"f": "企穩對付雙手 topspin roller", "t": "空中 Bump 壓兩腳間", "d": "all shoulder, no wrist；絕不貪寬", "ref": {"v": 29, "m": "v29_mid"}}, {"f": "退至線後 1 呎接軟 dink", "t": "鬆腕放平拍面", "d": "平推 knife 穿透或上挑 bait 騙 reach flick", "ref": {"v": 5, "m": "v05_loosen"}}, {"f": "對手能 hold 死球／中路伸手", "t": "退內側腳 6 吋 Pivot", "d": "面向場中導球回場內；最多守 2 拍即回線", "ref": {"v": 35, "m": "v35_6in"}}, {"f": "拍檔對轟 firefight 中", "t": "拍頭指對手＋creep middle", "d": "寧失身後直線，絕不讓出中路", "ref": {"v": 26, "m": "v26_behind"}}, {"f": "拍檔去寬位或壓中路 dink", "t": "他在外我在內、他在內我在外", "d": "杜絕重疊覆蓋與中路卡車通道", "ref": {"v": 28, "m": "v28_truck"}}, {"f": "右邊正手被針對（無拍檔救）", "t": "壓正前方對手內側腳", "d": "禁直線送 Erne；前傾就同動作膝→肩／耳挑 lob", "ref": {"v": 36, "m": "v36_in"}}, {"f": "9-9 關鍵分／大風／狀態崩", "t": "Mush Drive→45° Push Drop", "d": "絕不落地起板，push/slice 等對手自爆", "ref": {"v": 30, "m": "v30_99"}}, {"f": "對手換位／未企穩搶第 3 拍", "t": "Linear Hybrid 或早擊 on the rise", "d": "旋往前壓不往上；落線後 3–6 吋", "ref": {"v": 41, "m": "v41_lin"}}, {"f": "對手打出慢浮高彈第 3 拍", "t": "退一步等彈高再攻", "d": "比空中截更高；對手迫近用短 snap", "ref": {"v": 21, "m": "v21_high"}}], "tensions": [{"title": "反手第 4 板：10 月「全程閉拍」 vs 12 月「鬆腕平拍」", "note": "10 月 #10 主打 Frisbee 單手延伸全程閉拍；12 月 #02 推出 Backhand Slap 批舊 roll/flick 沒力，改拍面平順不鎖腕（短角度才扣腕）。#02 屬實驗期，建議 W1–W6 穩定後再試。", "a": {"v": 10, "m": "v10_frisbee", "note": "10 月 #10 閉拍延伸"}, "b": {"v": 2, "m": "v02_loose", "note": "12 月 #02 鬆腕 Slap"}}, {"title": "單手 Slice：7 月「鎖腕 lift」 vs 11 月「停抬鬆腕」", "note": "並不矛盾：遲到位／被壓住繼續 cupped + lift（#19）；一旦用 push shuffle 退到波後面，必須鬆腕放平拍面以免朝天飄高（#05）。", "a": {"v": 19, "m": "v19_d1", "note": "7 月 #19 鎖腕 Lift"}, "b": {"v": 5, "m": "v05_loosen", "note": "11 月 #05 退後鬆腕"}}, {"title": "空中反手截擊：Slice vs Bump", "note": "4 月起 Richard 將企穩時空中反手由 0% 轉為 50%+ Bump；移動中、失位或 8-8 關鍵分仍回歸 Slice。", "a": {"v": 6, "m": "v06_slice", "note": "#06 移動／低球 Slice"}, "b": {"v": 29, "m": "v29_50", "note": "#29 企穩 Bump 50%+"}}, {"title": "應付 Bangers / Drives：貼線 1H vs 中場 2H vs 離網下墜 2H", "note": "貼線接平球用 1H 肘伸 counter（#37）；中場捱打用 2H Shovel Push（#11）；離網一步迎擊下墜 drive 用 2H tip down（#01）。", "a": {"v": 37, "m": "v37_elbow", "note": "2 月 #37 貼線 1H"}, "b": {"v": 11, "m": "v11_shovel", "note": "10 月 #11 中場 2H"}}, {"title": "Short Hop 落點：Inside Foot vs Wide & Short", "note": "過渡區擋重球或防搶角偏 inside foot 防 Erne 與脫拍（#31、#33）；網前防 topspin roller 則繞外側打 wide & short（#17、#08）。", "a": {"v": 31, "m": "v31_in", "note": "#31 過渡區 Inside Foot"}, "b": {"v": 17, "m": "v17_wide", "note": "#17 網前 Wide & Short"}}, {"title": "網前「Reach 主動」 vs 「微退 12–18 吋」", "note": "#40 正式調和：主動時先伸拍 reach；送死球、對手低位 reach 或浮高才微退／pivot（#35 縮成退內側腳 6 吋最多 2 拍）。", "a": {"v": 40, "m": "v40_harm", "note": "#40 調和 P1 vs P2"}, "b": {"v": 35, "m": "v35_6in", "note": "#35 6 吋 Pivot"}}, {"title": "ASR 字幕誤辨速記（睇原片字幕時勿中伏）", "note": "tweener (#24) / Chewie (#14) / Tuohy (#13) / 2E / two-way → 全指雙手反手 twoey（絕非胯下擊球）；cut my wrist → cup my wrist (#05)；4'0/5'0 → 評分 4.0/5.0；Ernie → Erne；hype thing → height thing (#03)。另 #03 [02:46] 與 #42 [09:06] 存在原片剪輯／截斷。", "a": {"v": 3, "m": "v03_cont", "note": "#03 [02:46] 截斷位"}, "b": {"v": 24, "m": "v24_2h", "note": "#24 twoey 段落"}}], "glossary": [["NVZ（Non-Volley Zone／廚房區）", "球網兩側各 7 呎範圍，腳踩區內不可凌空截擊，但球落地後可入內擊球。"], ["Bubble（腳前氣泡）", "身體前方手臂可凌空伸到的防守範圍；高個較闊、矮個較細，目標係唔好畀對手把球打落腳邊穿破。"], ["Roller / Roll", "帶上旋（topspin）的滾球，迫對手難以伸手截擊或回出偏高球。"], ["Dead Ball（死球）", "彈起後無力、高度稍高、零威脅的來球，係發動進攻或轉軸滾球的訊號。"], ["Chicken Wing（雞翼位）", "對手持拍側腋下與胸肩交界處，空間最迫、最難用正手或反手順暢揮拍。"], ["Twoey（2H BH）", "雙手反手（字幕常誤辨為 tweener / Chewie / Tuohy / 2E）。"], ["Two-to-One", "雙手準備姿勢下，非慣用手只輕觸不抓實；遇身體／中路球滑開變單手防守。"], ["Erne（截網跳擊）", "跳出或跨過 NVZ 邊線兩側、在空中截擊貼邊線球；太直／太寬易中招。"], ["ATP（Around The Post）", "球打得極寬出邊線時，繞過網柱低平打入對方場內。"], ["Short Hop（半截擊）", "球落地彈起瞬間幾乎即刻墊回，藉地面減速處理高速球。"], ["Push Shuffle（推滑步）", "雙腳快速側後推開，退離廚房線約 1 呎換取時間與空間。"], ["Off-Pace（減速變奏球）", "揮拍看似要大力硬抽，但實質收力打出較慢帶旋下墜球，專門剋制愛提前側滑的對手。"], ["T1 / T2 / 死亡區", "底線至廚房 6 步切三段：T1（底線內 1–2 步，拍低）、死亡區（中間 2 步，禁停）、T2（線後 1–2 步，拍高）。"], ["Concede（讓步）", "對手已企穩網前施壓且來球低難攻時，無私心地打軟球入廚房放棄強攻、重整節奏。"], ["Wrist Pronation（前臂旋前）", "在 Continental 握拍內靠前臂向內轉動，即時模擬出較關閉的 Eastern 拍面。"]], "gaps": [{"area": "Serve & Return（發球與接發）", "status": "2026 無專片", "note": "僅 #09 略提 wide/lob serve 配換位、#32 談底線深球。日後可補看 Richard 舊片 fWhZzo36M0c（2025-11-02）或外部教材。"}, {"area": "Lob 防守與 Overhead（高球救防與扣殺）", "status": "近一年缺口", "note": "近一年有教「進攻挑 Lob」（#36/#16），但無專片教追 Lob 步法及 Overhead 扣殺力學（舊片 tN0t3cs61Nw 2025-10-28 有談斜角扣殺）。"}, {"area": "Stacking / Switching（疊站與換位）", "status": "近一年缺口", "note": "僅從「對手換位點懲罰佢」（#41/#09）切入，無專片教己方如何有效執行疊站配合（無固定拍檔 Open Play 暫非急務）。"}, {"area": "熱身與傷患預防", "status": "僅零碎提及", "note": "#04 有提護膝靠 quads/hammies/hips 肌力、帶氧騎單車；#03 有提 lacrosse 前臂握力；無完整場前動態熱身流程。"}], "floorRefs": [{"v": 30, "m": "v30_45"}, {"v": 30, "m": "v30_mush"}, {"v": 30, "m": "v30_99"}]}</script>
+<script>
+(() => {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("appData").textContent);
+
+  // Build single-source lookup maps (never duplicate video/timestamp fields in refs!)
+  const V_BY_IDX = new Map();
+  const V_BY_ID = new Map();
+  const M_BY_KEY = new Map();
+  DATA.videos.forEach(v => {
+    V_BY_IDX.set(v.idx, v);
+    V_BY_ID.set(v.id, v);
+    v.moments.forEach(m => M_BY_KEY.set(`${v.idx}:${m.mid}`, { v, m }));
+  });
+
+  // Dynamic derived stats
+  const totalViews = DATA.videos.reduce((s, v) => s + v.views, 0);
+  const totalDurSec = DATA.videos.reduce((s, v) => s + v.durSec, 0);
+  const totalH = Math.floor(totalDurSec / 3600);
+  const totalM = Math.floor((totalDurSec % 3600) / 60);
+
+  function fmtSec(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  function ytUrl(id, t) { return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${Math.floor(t)}s`; }
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function resolveRef(r) {
+    const found = M_BY_KEY.get(`${r.v}:${r.m}`);
+    if (found) return { v: found.v, m: found.m, label: r.note || found.m.label };
+    const v = V_BY_IDX.get(r.v);
+    return v ? { v, m: { mid: "start", t: 0, end: Math.min(90, v.durSec), label: v.title, detail: v.summary }, label: r.note || v.title } : null;
+  }
+
+  // Safe localStorage wrapper with in-memory fallback
+  const STORE_KEY = "rpb26_state_v2";
+  const memStore = {};
+  let storageOk = true;
+  function defaultState() {
+    return {
+      schema: 2,
+      theme: window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark",
+      profile: { hand: "right", grip: "continental", bh: "both", side: "both", level: "4.0" },
+      checks: {},     // stable step id -> boolean
+      gates: {},      // week id -> { pass: num, total: num }
+      watched: {},    // video idx -> boolean
+      starred: {},    // video idx -> boolean
+      logs: [],       // [{ id, date, focus, miss, cue }]
+      autoPause: true,
+      loopSeg: false,
+      showThumbs: false,
+    };
+  }
+  function loadState() {
+    const base = defaultState();
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          ...base, ...parsed,
+          profile: { ...base.profile, ...(parsed.profile || {}) },
+          checks: (parsed.checks && typeof parsed.checks === "object") ? parsed.checks : {},
+          gates: (parsed.gates && typeof parsed.gates === "object") ? parsed.gates : {},
+          watched: (parsed.watched && typeof parsed.watched === "object") ? parsed.watched : {},
+          starred: (parsed.starred && typeof parsed.starred === "object") ? parsed.starred : {},
+          logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+        };
+      }
+      return base;
+    } catch {
+      storageOk = false;
+      document.getElementById("storageWarn").classList.add("show");
+      return base;
+    }
+  }
+  let STATE = loadState();
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(STATE));
+    } catch {
+      storageOk = false;
+      memStore[STORE_KEY] = JSON.stringify(STATE);
+      document.getElementById("storageWarn").classList.add("show");
+    }
+  }
+
+  // Toast helper (with optional Undo action)
+  let toastTimer = null;
+  function showToast(msg, actionLabel = "", onAction = null, ms = 3500) {
+    const t = document.getElementById("toast");
+    document.getElementById("toastMsg").textContent = msg;
+    const btn = document.getElementById("toastAction");
+    if (actionLabel && onAction) {
+      btn.style.display = "inline-flex";
+      btn.textContent = actionLabel;
+      btn.onclick = () => { onAction(); t.classList.remove("show"); clearTimeout(toastTimer); };
+    } else {
+      btn.style.display = "none";
+      btn.onclick = null;
+    }
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  }
+
+  // Safe Clipboard helper
+  function copyText(txt, okMsg = "已複製") {
+    function fallback() {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = txt; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) { showToast(okMsg); return; }
+      } catch {}
+      window.prompt("請手動複製：", txt);
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
+      navigator.clipboard.writeText(txt).then(() => showToast(okMsg)).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  // File protocol notice
+  if (location.protocol === "file:") {
+    document.getElementById("fileWarn").classList.add("show");
+  }
+
+  // Populate dynamic header badges & stats
+  const hb = document.getElementById("headerBadges");
+  const firstBtn = hb.firstElementChild;
+  [
+    [`${DATA.videos.length} 條長片`, "badge pass"],
+    [`總長 ${totalH}h${totalM}m`, "badge"],
+    [`資料擷取 ${DATA.meta.capturedDate}`, "badge info"],
+  ].forEach(([txt, cls]) => {
+    const sp = document.createElement("span");
+    sp.className = cls; sp.textContent = txt;
+    hb.insertBefore(sp, firstBtn);
+  });
+  document.getElementById("libStatsMeta").textContent =
+    `範圍 ${DATA.meta.dateRange}｜共 ${DATA.videos.length} 條（總觀看 ${totalViews.toLocaleString()}，擷取於 ${DATA.meta.capturedDate}）｜Serve & Return 為 2026 缺口`;
+
+  // Theme
+  function applyTheme() {
+    document.documentElement.dataset.theme = STATE.theme;
+    document.getElementById("themeBtn").textContent = STATE.theme === "light" ? "深色模式" : "戶外亮色";
+  }
+  document.getElementById("themeBtn").onclick = () => {
+    STATE.theme = STATE.theme === "light" ? "dark" : "light";
+    saveState(); applyTheme(); syncHash();
+  };
+  applyTheme();
+
+  // URL hash state sync (deep-linking)
+  let activeTab = "weeks";
+  let activeWeekId = DATA.weeks[0].id;
+  function readHash() {
+    const p = new URLSearchParams(location.hash.replace(/^#/, ""));
+    if (p.get("tab") && document.getElementById("panel-" + p.get("tab"))) activeTab = p.get("tab");
+    if (p.get("week") && DATA.weeks.some(w => w.id === p.get("week"))) activeWeekId = p.get("week");
+    if (p.get("q")) {
+      document.getElementById("libSearch").value = p.get("q");
+      document.getElementById("ifSearch").value = p.get("q");
+    }
+    return p.get("clip");
+  }
+  function syncHash() {
+    const p = new URLSearchParams();
+    p.set("tab", activeTab);
+    if (activeTab === "weeks") p.set("week", activeWeekId);
+    if (currentClip) p.set("clip", `${currentClip.v.idx}:${currentClip.m.mid}`);
+    const q = activeTab === "library" ? document.getElementById("libSearch").value.trim()
+            : activeTab === "ifthen" ? document.getElementById("ifSearch").value.trim() : "";
+    if (q) p.set("q", q);
+    try { history.replaceState(null, "", "#" + p.toString()); } catch {}
+  }
+
+  // Player Engine (Single-path state machine: zero API vs iframe race condition!)
+  let playerMode = "idle"; // "idle" | "api_loading" | "api_ready" | "fallback"
+  let ytPlayer = null;
+  let loadedVideoId = null;
+  let pendingPlay = null;
+  let apiTimer = null;
+  let pollTimer = null;
+  let isCurrentlyPlaying = false;
+  let segEndHandled = false;
+  let currentClip = resolveRef({ v: 11, m: "v11_deep" });
+
+  const YT_ERR_MSG = {
+    2: "影片參數無效，請直接於 YouTube 開啟。",
+    5: "瀏覽器 HTML5 播放器未能載入此影片。",
+    100: "影片可能已刪除或設為私人。",
+    101: "影片擁有者停用外部網頁內嵌播放。",
+    150: "影片擁有者停用外部網頁內嵌播放。",
+    153: "缺少 HTTP Referer（常見於 file:// 本機開啟），請改經 HTTPS 或本機 HTTP 開啟。",
+  };
+
+  function showPlayerError(code) {
+    stopPolling();
+    isCurrentlyPlaying = false;
+    updateChipPlayStates();
+    document.getElementById("errTitle").textContent = `無法內嵌播放（代碼 ${code}）`;
+    document.getElementById("errDesc").textContent = YT_ERR_MSG[code] || "發生未知播放錯誤，請直接開啟 YouTube 觀看。";
+    document.getElementById("errExtLink").href = ytUrl(currentClip.v.id, currentClip.m.t);
+    document.getElementById("playerErr").classList.add("show");
+    document.getElementById("timeReadout").textContent = "無法播放";
+    document.getElementById("timeReadout").classList.remove("is-playing");
+  }
+  function hidePlayerError() { document.getElementById("playerErr").classList.remove("show"); }
+
+  function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => {
+      if (playerMode !== "api_ready" || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+      const cur = ytPlayer.getCurrentTime();
+      const rd = document.getElementById("timeReadout");
+      rd.textContent = `播放 ${fmtSec(cur)} / ${fmtSec(currentClip.m.end)}`;
+      rd.classList.add("is-playing");
+      document.getElementById("miniTime").textContent = `播放 ${fmtSec(cur)} · 終 ${fmtSec(currentClip.m.end)}`;
+
+      if (!segEndHandled && cur >= currentClip.m.end) {
+        segEndHandled = true;
+        if (STATE.loopSeg) {
+          ytPlayer.seekTo(currentClip.m.t, true);
+          segEndHandled = false;
+        } else if (STATE.autoPause) {
+          ytPlayer.pauseVideo();
+          showToast(`已到本段終點 ${fmtSec(currentClip.m.end)}，已自動暫停`);
+        }
+      }
+    }, 500);
+  }
+
+  function updateChipPlayStates() {
+    const key = currentClip ? `${currentClip.v.idx}:${currentClip.m.mid}` : "";
+    document.querySelectorAll(".chip[data-refkey]").forEach(el => {
+      const match = el.dataset.refkey === key;
+      el.classList.toggle("is-active", match);
+      el.classList.toggle("is-playing", match && isCurrentlyPlaying);
+    });
+  }
+
+  function updatePlayerUI(clip) {
+    const { v, m, label } = clip;
+    document.getElementById("npTitle").textContent = `#${String(v.idx).padStart(2, "0")} ${v.title}`;
+    document.getElementById("npLabel").textContent = label;
+    document.getElementById("npSub").textContent = `${m.detail} ｜ ${v.date} · 主講：${v.speaker}`;
+    const ext = document.getElementById("npExt");
+    ext.href = ytUrl(v.id, m.t);
+    ext.textContent = `喺 YouTube 開啟 (${fmtSec(m.t)})`;
+    document.getElementById("posterTitle").textContent = `#${String(v.idx).padStart(2, "0")} ${label}`;
+    document.getElementById("posterMeta").textContent = `${v.title} · youtube-nocookie.com`;
+    document.getElementById("posterPlayBtn").textContent = `播放段落 ${fmtSec(m.t)} → ${fmtSec(m.end)}`;
+    document.getElementById("miniTitle").textContent = `#${String(v.idx).padStart(2, "0")} ${label}`;
+    document.getElementById("miniTime").textContent = `${fmtSec(m.t)} → ${fmtSec(m.end)}`;
+    document.getElementById("miniBar").classList.add("show");
+    if (playerMode === "idle") {
+      document.getElementById("timeReadout").textContent = `起 ${fmtSec(m.t)} → ${fmtSec(m.end)}`;
+    } else if (playerMode === "fallback") {
+      document.getElementById("timeReadout").textContent = `嵌入 ${fmtSec(m.t)} → ${fmtSec(m.end)}`;
+    }
+
+    // Populate chapters inside <details> (works on BOTH desktop & mobile!)
+    const chBox = document.getElementById("npChapters");
+    chBox.innerHTML = "";
+    v.moments.forEach(cm => {
+      chBox.appendChild(makeChip({ v, m: cm, label: cm.label }));
+    });
+    updateChipPlayStates();
+    syncHash();
+  }
+
+  function mountFallbackIframe(clip) {
+    playerMode = "fallback";
+    const slot = document.getElementById("yt-slot");
+    const endParam = (STATE.autoPause && !STATE.loopSeg) ? `&end=${clip.m.end}` : "";
+    const loopParam = STATE.loopSeg ? `&loop=1&playlist=${encodeURIComponent(clip.v.id)}` : "";
+    slot.innerHTML = `<iframe title="${esc(clip.v.title)}" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(clip.v.id)}?start=${clip.m.t}${endParam}${loopParam}&autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    document.getElementById("posterFacade").style.display = "none";
+    document.getElementById("playerPaneStatus").textContent = "備援內嵌模式（無 API 進度追蹤）";
+    document.getElementById("timeReadout").textContent = `嵌入 ${fmtSec(clip.m.t)} → ${fmtSec(clip.m.end)}`;
+    loadedVideoId = clip.v.id;
+  }
+
+  function executeApiPlay(clip) {
+    segEndHandled = false;
+    hidePlayerError();
+    document.getElementById("posterFacade").style.display = "none";
+    document.getElementById("playerPaneStatus").textContent = "YouTube Nocookie 播放器";
+    if (loadedVideoId === clip.v.id) {
+      // Same video: seekTo instead of full reload!
+      ytPlayer.seekTo(clip.m.t, true);
+      ytPlayer.playVideo();
+    } else {
+      loadedVideoId = clip.v.id;
+      ytPlayer.loadVideoById({ videoId: clip.v.id, startSeconds: clip.m.t });
+    }
+  }
+
+  function selectAndPlay(clip, doPlay = true) {
+    if (!clip) return;
+    currentClip = clip;
+    segEndHandled = false;
+    hidePlayerError();
+    updatePlayerUI(clip);
+    if (!doPlay) return;
+
+    // Auto-expand mobile player only if explicitly requested via mini-bar button;
+    // clicking chips on mobile does NOT force scroll away from reading position!
+    if (playerMode === "api_ready" && ytPlayer) {
+      executeApiPlay(clip);
+    } else if (playerMode === "fallback") {
+      mountFallbackIframe(clip);
+    } else if (playerMode === "api_loading") {
+      pendingPlay = clip;
+    } else {
+      // Idle -> start lazy API load ONCE
+      playerMode = "api_loading";
+      pendingPlay = clip;
+      document.getElementById("playerPaneStatus").textContent = "正在載入播放器…";
+      document.getElementById("posterFacade").style.display = "none";
+      apiTimer = setTimeout(() => {
+        if (playerMode === "api_loading") {
+          mountFallbackIframe(pendingPlay || clip);
+          pendingPlay = null;
+        }
+      }, 4500);
+      window.onYouTubeIframeAPIReady = () => {
+        if (playerMode !== "api_loading") return; // Prevent late race condition!
+        clearTimeout(apiTimer);
+        const first = pendingPlay || clip;
+        pendingPlay = null;
+        loadedVideoId = first.v.id;
+        ytPlayer = new YT.Player("yt-slot", {
+          host: "https://www.youtube-nocookie.com",
+          videoId: first.v.id,
+          playerVars: {
+            start: first.m.t,
+            rel: 0,
+            playsinline: 1,
+            origin: location.protocol.startsWith("http") ? location.origin : undefined,
+          },
+          events: {
+            onReady: () => {
+              playerMode = "api_ready";
+              document.getElementById("playerPaneStatus").textContent = "YouTube Nocookie 播放器";
+              const target = pendingPlay || first;
+              pendingPlay = null;
+              executeApiPlay(target);
+            },
+            onStateChange: (ev) => {
+              if (ev.data === YT.PlayerState.PLAYING) {
+                isCurrentlyPlaying = true;
+                startPolling();
+              } else {
+                isCurrentlyPlaying = false;
+                stopPolling();
+                const rd = document.getElementById("timeReadout");
+                rd.classList.remove("is-playing");
+                if (ev.data === YT.PlayerState.PAUSED) rd.textContent = `暫停 · 起 ${fmtSec(currentClip.m.t)}`;
+                if (ev.data === YT.PlayerState.ENDED) rd.textContent = "已播完";
+              }
+              updateChipPlayStates();
+            },
+            onError: (ev) => showPlayerError(ev.data),
+          },
+        });
+      };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = () => {
+        if (playerMode === "api_loading") {
+          clearTimeout(apiTimer);
+          mountFallbackIframe(pendingPlay || clip);
+          pendingPlay = null;
+        }
+      };
+      document.head.appendChild(s);
+    }
+  }
+
+  document.getElementById("posterPlayBtn").onclick = () => selectAndPlay(currentClip, true);
+  document.getElementById("npReplay").onclick = () => selectAndPlay(currentClip, true);
+  document.getElementById("miniReplay").onclick = () => selectAndPlay(currentClip, true);
+
+  // Player options
+  const optAP = document.getElementById("optAutoPause");
+  const optLP = document.getElementById("optLoop");
+  optAP.checked = !!STATE.autoPause;
+  optLP.checked = !!STATE.loopSeg;
+  optAP.onchange = () => { STATE.autoPause = optAP.checked; saveState(); };
+  optLP.onchange = () => { STATE.loopSeg = optLP.checked; saveState(); };
+
+  // Collapsible player (default collapsed on mobile for reading space!)
+  const pane = document.getElementById("playerPane");
+  const colBtn = document.getElementById("collapseBtn");
+  const miniToggle = document.getElementById("miniToggle");
+  function setCollapsed(val) {
+    pane.classList.toggle("is-collapsed", val);
+    colBtn.setAttribute("aria-expanded", String(!val));
+    colBtn.textContent = val ? "展開影片" : "收合影片";
+    miniToggle.textContent = val ? "展開" : "跳至頂";
+  }
+  if (window.innerWidth <= 960) setCollapsed(true);
+  colBtn.onclick = () => setCollapsed(!pane.classList.contains("is-collapsed"));
+  miniToggle.onclick = () => {
+    setCollapsed(false);
+    pane.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  function makeChip(clip) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.dataset.refkey = `${clip.v.idx}:${clip.m.mid}`;
+    btn.setAttribute("aria-label", `播放第 ${clip.v.idx} 條 ${fmtSec(clip.m.t)} 至 ${fmtSec(clip.m.end)}：${clip.label}`);
+    btn.innerHTML = `<span class="ts">${fmtSec(clip.m.t)}</span><span>${esc(clip.label)}</span>`;
+    btn.onclick = () => selectAndPlay(clip, true);
+    return btn;
+  }
+
+  // Accessible Tabs + Arrow-key navigation
+  const tabBtns = Array.from(document.querySelectorAll('#tabs [role="tab"]'));
+  function switchTab(name, focusBtn = false) {
+    activeTab = name;
+    tabBtns.forEach(b => {
+      const sel = b.dataset.tab === name;
+      b.setAttribute("aria-selected", String(sel));
+      b.tabIndex = sel ? 0 : -1;
+      document.getElementById("panel-" + b.dataset.tab).classList.toggle("active", sel);
+      if (sel && focusBtn) b.focus();
+    });
+    syncHash();
+  }
+  tabBtns.forEach((b, i) => {
+    b.onclick = () => switchTab(b.dataset.tab);
+    b.onkeydown = (e) => {
+      if (e.key === "ArrowRight") switchTab(tabBtns[(i + 1) % tabBtns.length].dataset.tab, true);
+      if (e.key === "ArrowLeft") switchTab(tabBtns[(i - 1 + tabBtns.length) % tabBtns.length].dataset.tab, true);
+    };
+  });
+
+  // Profile binding
+  function renderProfileNote() {
+    const p = STATE.profile;
+    const hTxt = p.hand === "left" ? "左手（左右鏡像）" : "右手";
+    const gTxt = p.grip === "continental" ? "Continental" : (p.grip === "eastern" ? "Eastern" : "Semi-Western");
+    document.getElementById("profileSummary").textContent = `${hTxt} · ${gTxt} · ${p.level}`;
+    const warns = [];
+    if (p.hand === "left") warns.push("原片示範均以右手為基準；左手球員請把「左右／左腳右腳」全部鏡像套用。");
+    if (p.grip !== "continental") warns.push("原片 #07 Two-to-One 與 #25 正手 Counter 以 Continental 為前提；若你用 Eastern，遇身體球需更依賴退後防守。");
+    if (p.bh === "1h") warns.push("你選擇純單手反手：W1 #11 與 W3 #01 改用片內提供的單手版本，W6 則選 #20 或 #23。");
+    document.getElementById("profileNote").textContent = warns.length ? "個人適配提醒：" + warns.join(" ") : "你嘅設定同本 6 週路線完全對齊（右手＋Continental＋單雙反併用）。";
+  }
+  [["pfHand","hand"],["pfGrip","grip"],["pfBh","bh"],["pfSide","side"],["pfLevel","level"]].forEach(([elId, key]) => {
+    const el = document.getElementById(elId);
+    el.value = STATE.profile[key];
+    el.onchange = () => { STATE.profile[key] = el.value; saveState(); renderProfileNote(); };
+  });
+  renderProfileNote();
+
+  // Week bar + mastery gate helper
+  function isWeekPassed(w) {
+    const g = STATE.gates[w.id];
+    if (!g) return false;
+    const num = Number(g.num), den = Number(g.den);
+    if (!den || den < w.gate.targetDen) return false;
+    return (num / den) >= (w.gate.targetNum / w.gate.targetDen);
+  }
+  function updateWeekPill(w) {
+    const btn = document.querySelector(`.week-btn[data-wid="${w.id}"]`);
+    if (btn) btn.classList.toggle("passed", isWeekPassed(w));
+  }
+
+  function renderWeeks() {
+    const bar = document.getElementById("weekBar");
+    bar.innerHTML = "";
+    DATA.weeks.forEach(w => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "week-btn" + (w.id === activeWeekId ? " active" : "") + (isWeekPassed(w) ? " passed" : "");
+      b.dataset.wid = w.id;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(w.id === activeWeekId));
+      b.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${w.code}${isWeekPassed(w) ? " 已過關" : ""}</span>`;
+      b.onclick = () => { activeWeekId = w.id; renderWeeks(); syncHash(); };
+      bar.appendChild(b);
+    });
+
+    const w = DATA.weeks.find(x => x.id === activeWeekId) || DATA.weeks[0];
+    const g = STATE.gates[w.id] || { num: "", den: "" };
+    const passed = isWeekPassed(w);
+    const det = document.getElementById("weekDetail");
+    det.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center;">
+          <h2>${w.code}｜${esc(w.title)}</h2>
+          <span class="badge ${passed ? "pass" : "info"}" id="weekStatusBadge">${passed ? "驗證已過關" : esc(w.roi)}</span>
+        </div>
+        <div class="focus-box">${esc(w.primaryCue)}</div>
+        <div class="small" style="font-weight:700;">主焦點片段（只先睇呢 ${w.primaryClips.length} 段）：</div>
+        <div class="chips" id="wPrimaryClips"></div>
+
+        <div class="kv-box"><strong class="k">WHY｜點解先練呢樣</strong>${esc(w.why)}</div>
+
+        <div class="kv-box">
+          <strong class="k">HOW｜練習紀錄勾選（勾選＝睇過／練過，唔等於掌握）</strong>
+          <ul class="checklist" id="wChecklist"></ul>
+        </div>
+
+        <div class="kv-box amber"><strong class="k">實作 Drill 安排 &amp; 單人／無固定拍檔替代</strong>${esc(w.drillPlan)}</div>
+        <div class="kv-box"><strong class="k">10 球錄影定格自檢（觸球前 Pause）</strong>${esc(w.check)}</div>
+
+        <div class="kv-box ${passed ? "pass" : ""}" id="gateBox">
+          <strong class="k">TRANSFER｜量化過關門檻（達標先建議入下一週）</strong>
+          <div>${esc(w.gate.label)}</div>
+          <div class="gate-row">
+            <label for="gateNum" class="small">成功</label>
+            <input type="number" id="gateNum" min="0" max="999" value="${esc(g.num)}" />
+            <span class="small">/ 總數（需 ≥ ${w.gate.targetDen}）</span>
+            <input type="number" id="gateDen" min="0" max="999" value="${esc(g.den)}" />
+            <span class="small" id="gateResult"></span>
+          </div>
+        </div>
+
+        <details style="margin-top:10px;">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);min-height:36px;display:flex;align-items:center;">
+            輔助／進階片段（主焦點順手後先開 · ${w.supportClips.length} 段）
+          </summary>
+          <div class="chips" id="wSupportClips" style="padding-top:4px;"></div>
+        </details>
+      </div>
+    `;
+
+    // Surgical checkbox handler (NO full re-render -> preserves keyboard focus & scroll!)
+    const ul = document.getElementById("wChecklist");
+    w.steps.forEach(st => {
+      const li = document.createElement("li");
+      if (STATE.checks[st.id]) li.classList.add("checked");
+      const lab = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!STATE.checks[st.id];
+      cb.onchange = () => {
+        STATE.checks[st.id] = cb.checked;
+        saveState();
+        li.classList.toggle("checked", cb.checked);
+      };
+      const sp = document.createElement("span");
+      sp.textContent = st.text;
+      lab.appendChild(cb); lab.appendChild(sp);
+      li.appendChild(lab);
+      ul.appendChild(li);
+    });
+
+    w.primaryClips.forEach(r => { const c = resolveRef(r); if (c) document.getElementById("wPrimaryClips").appendChild(makeChip(c)); });
+    w.supportClips.forEach(r => { const c = resolveRef(r); if (c) document.getElementById("wSupportClips").appendChild(makeChip(c)); });
+
+    // Gate surgical updater
+    const gNum = document.getElementById("gateNum");
+    const gDen = document.getElementById("gateDen");
+    const gRes = document.getElementById("gateResult");
+    function updateGateUI() {
+      const num = Number(gNum.value), den = Number(gDen.value);
+      STATE.gates[w.id] = { num: gNum.value, den: gDen.value };
+      saveState();
+      const ok = den >= w.gate.targetDen && (num / den) >= (w.gate.targetNum / w.gate.targetDen);
+      const pct = den > 0 ? Math.round((num / den) * 100) : 0;
+      gRes.textContent = den > 0 ? `${pct}% ${den < w.gate.targetDen ? `（樣本不足 ${w.gate.targetDen}）` : (ok ? "· 已過關！" : "· 未達標，下週繼續")}` : "";
+      document.getElementById("gateBox").classList.toggle("pass", ok);
+      const sb = document.getElementById("weekStatusBadge");
+      sb.className = "badge " + (ok ? "pass" : "info");
+      sb.textContent = ok ? "驗證已過關" : w.roi;
+      updateWeekPill(w);
+      const wb = document.querySelector(`.week-btn[data-wid="${w.id}"] span:last-child`);
+      if (wb) wb.textContent = `${w.code}${ok ? " 已過關" : ""}`;
+    }
+    gNum.oninput = updateGateUI;
+    gDen.oninput = updateGateUI;
+    if (g.den !== "") updateGateUI();
+    updateChipPlayStates();
+  }
+
+  // Floor safety net clips
+  const floorBox = document.getElementById("floorClips");
+  DATA.floorRefs.forEach(r => { const c = resolveRef(r); if (c) floorBox.appendChild(makeChip(c)); });
+
+  // Logs with Undo toast
+  function renderLogs() {
+    const el = document.getElementById("logList");
+    if (!STATE.logs.length) { el.innerHTML = `<div class="muted">暫無復盤紀錄。</div>`; return; }
+    el.innerHTML = "";
+    STATE.logs.forEach((it, idx) => {
+      const row = document.createElement("div");
+      row.className = "log-item";
+      row.innerHTML = `<div><strong>${esc(it.date)}</strong>｜${esc(it.focus)}<div class="small">失誤：${esc(it.miss || "未填")} ｜ 下次口令：${esc(it.cue || "—")}</div></div>`;
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "btn sm"; del.style.color = "var(--red)";
+      del.textContent = "刪除";
+      del.onclick = () => {
+        const removed = STATE.logs.splice(idx, 1)[0];
+        saveState(); renderLogs();
+        showToast("已刪除復盤紀錄", "復原", () => {
+          STATE.logs.splice(idx, 0, removed);
+          saveState(); renderLogs();
+        }, 5000);
+      };
+      row.appendChild(del);
+      el.appendChild(row);
+    });
+  }
+  document.getElementById("logSave").onclick = () => {
+    const focus = document.getElementById("logFocus").value.trim();
+    const miss = document.getElementById("logMiss").value;
+    const cue = document.getElementById("logCue").value.trim();
+    if (!focus && !cue) { showToast("請至少填寫焦點或口令"); return; }
+    const d = new Date();
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    STATE.logs.unshift({ id: `log_${Date.now()}`, date, focus: focus || activeWeekId.toUpperCase(), miss, cue });
+    saveState();
+    document.getElementById("logFocus").value = "";
+    document.getElementById("logMiss").value = "";
+    document.getElementById("logCue").value = "";
+    renderLogs();
+    showToast("已儲存復盤");
+  };
+  document.getElementById("logCopy").onclick = () => {
+    if (!STATE.logs.length) { showToast("暫無紀錄可複製"); return; }
+    const l = STATE.logs[0];
+    copyText(`日期：${l.date}\n1. 今日唯一焦點：${l.focus}\n2. 最常犯失誤方向：${l.miss}\n3. 下次唯一修正口令：${l.cue}`, "已複製最近 1 條復盤");
+  };
+
+  // Export / Import Backup JSON
+  document.getElementById("exportBtn").onclick = () => {
+    const blob = new Blob([JSON.stringify(STATE, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `richard-pb-backup-${DATA.meta.capturedDate}.json`;
+    a.click(); URL.revokeObjectURL(url);
+    showToast("已匯出 JSON 備份");
+  };
+  document.getElementById("importFile").onchange = (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!parsed || typeof parsed !== "object") throw new Error("format");
+        STATE = { ...defaultState(), ...parsed, schema: 2 };
+        saveState(); applyTheme(); renderProfileNote(); renderWeeks(); renderLogs(); renderLibrary();
+        showToast("已還原備份資料");
+      } catch {
+        showToast("匯入失敗：JSON 格式無效");
+      }
+      ev.target.value = "";
+    };
+    reader.readAsText(f);
+  };
+
+  // TAB 2: 1H vs 2H
+  const bhBox = document.getElementById("bhList");
+  DATA.bhMatrix.forEach(row => {
+    const cls = row.hand.includes("→") ? "mix" : (row.hand.includes("2H") ? "h2" : "");
+    const el = document.createElement("div");
+    el.className = "matrix-row";
+    el.innerHTML = `<div class="matrix-main"><div class="t"><span class="hand-tag ${cls}">${esc(row.hand)}</span>${esc(row.sit)}</div><div class="d">${esc(row.cue)}</div></div>`;
+    const ch = document.createElement("div"); ch.className = "chips"; ch.style.marginTop = "0";
+    const c = resolveRef(row.ref);
+    if (c) ch.appendChild(makeChip({ ...c, label: `#${String(c.v.idx).padStart(2, "0")} ${c.m.label}` }));
+    el.appendChild(ch);
+    bhBox.appendChild(el);
+  });
+
+  // TAB 3: If-Then with empty state
+  function renderIfThen() {
+    const q = document.getElementById("ifSearch").value.trim().toLowerCase();
+    const box = document.getElementById("ifList");
+    const list = DATA.ifThen.filter(r => !q || `${r.f} ${r.t} ${r.d}`.toLowerCase().includes(q));
+    box.innerHTML = "";
+    if (!list.length) {
+      box.innerHTML = `<div class="empty-state">找不到符合「${esc(q)}」的情境。<br/><button type="button" class="btn sm" id="clearIf" style="margin-top:10px;">清除搜尋</button></div>`;
+      document.getElementById("clearIf").onclick = () => { document.getElementById("ifSearch").value = ""; renderIfThen(); syncHash(); };
+      return;
+    }
+    list.forEach(r => {
+      const el = document.createElement("div");
+      el.className = "matrix-row";
+      el.innerHTML = `<div class="matrix-main"><div class="t">IF：${esc(r.f)} → <span style="color:var(--blue)">${esc(r.t)}</span></div><div class="d">${esc(r.d)}</div></div>`;
+      const ch = document.createElement("div"); ch.className = "chips"; ch.style.marginTop = "0";
+      const c = resolveRef(r.ref);
+      if (c) ch.appendChild(makeChip({ ...c, label: `#${String(c.v.idx).padStart(2, "0")}` }));
+      el.appendChild(ch);
+      box.appendChild(el);
+    });
+    updateChipPlayStates();
+  }
+  document.getElementById("ifSearch").oninput = () => { renderIfThen(); syncHash(); };
+
+  // TAB 4: Full 44 Library with watched/starred/week marks + optional lazy thumbnails + empty state
+  function weekVideoSet() {
+    const w = DATA.weeks.find(x => x.id === activeWeekId);
+    const set = new Set();
+    if (w) { [...w.primaryClips, ...w.supportClips].forEach(r => set.add(r.v)); }
+    return set;
+  }
+  const optThumbs = document.getElementById("optThumbs");
+  optThumbs.checked = !!STATE.showThumbs;
+  optThumbs.onchange = () => { STATE.showThumbs = optThumbs.checked; saveState(); renderLibrary(); };
+
+  function renderLibrary() {
+    const q = document.getElementById("libSearch").value.trim().toLowerCase();
+    const cat = document.getElementById("libCat").value;
+    const mark = document.getElementById("libMark").value;
+    const sort = document.getElementById("libSort").value;
+    const wkSet = weekVideoSet();
+
+    let arr = DATA.videos.filter(v => {
+      if (cat && v.cat !== cat) return false;
+      if (mark === "week" && !wkSet.has(v.idx)) return false;
+      if (mark === "starred" && !STATE.starred[v.idx]) return false;
+      if (mark === "watched" && !STATE.watched[v.idx]) return false;
+      if (mark === "unwatched" && STATE.watched[v.idx]) return false;
+      if (!q) return true;
+      const blob = `#${String(v.idx).padStart(2, "0")} ${v.title} ${v.summary} ${v.speaker} ${v.cat} ${v.moments.map(m => m.label + " " + m.detail).join(" ")}`.toLowerCase();
+      return blob.includes(q);
+    });
+    if (sort === "views") arr.sort((a, b) => b.views - a.views);
+    else if (sort === "idx") arr.sort((a, b) => a.idx - b.idx);
+    else arr.sort((a, b) => b.date.localeCompare(a.date));
+
+    document.getElementById("libCount").textContent = `顯示 ${arr.length} / ${DATA.videos.length} 條影片`;
+    const box = document.getElementById("libList");
+    box.innerHTML = "";
+    if (!arr.length) {
+      box.innerHTML = `<div class="empty-state">找不到符合條件的影片。<br/><button type="button" class="btn sm" id="clearLib" style="margin-top:10px;">清除所有篩選</button></div>`;
+      document.getElementById("clearLib").onclick = () => {
+        document.getElementById("libSearch").value = "";
+        document.getElementById("libCat").value = "";
+        document.getElementById("libMark").value = "";
+        renderLibrary(); syncHash();
+      };
+      return;
+    }
+
+    const tierLabel = { core: "核心必學", opt: "選修／進階", later: "暫封存" };
+    const tierCls = { core: "pass", opt: "info", later: "" };
+    arr.forEach(v => {
+      const c = document.createElement("div");
+      c.className = "vid-card";
+      const thumbHtml = STATE.showThumbs
+        ? `<img class="vid-thumb" loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" />`
+        : "";
+      c.innerHTML = `
+        <div class="vid-top">
+          ${thumbHtml}
+          <div class="vid-info">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;">
+              <p class="vid-title">#${String(v.idx).padStart(2, "0")} ${esc(v.title)}</p>
+              <span class="badge ${tierCls[v.tier]}">${tierLabel[v.tier]}${wkSet.has(v.idx) ? " · 本週" : ""}</span>
+            </div>
+            <div class="vid-meta">
+              <span>${v.date}</span><span>時長 ${fmtSec(v.durSec)}</span><span>觀看 ${v.views.toLocaleString()}</span>
+              <span>${esc(v.cat)}</span><span>主講：${esc(v.speaker)}</span>
+            </div>
+            <div class="vid-sum">${esc(v.summary)}</div>
+          </div>
+        </div>
+        <div class="vid-actions"></div>
+        <div class="chips"></div>
+      `;
+      const act = c.querySelector(".vid-actions");
+      const wBtn = document.createElement("button");
+      wBtn.type = "button"; wBtn.className = "btn sm";
+      function syncW() {
+        const on = !!STATE.watched[v.idx];
+        wBtn.textContent = on ? "已看（取消）" : "標記已看";
+        wBtn.style.borderColor = on ? "var(--green)" : "";
+        wBtn.style.color = on ? "var(--green)" : "";
+      }
+      syncW();
+      wBtn.onclick = () => { STATE.watched[v.idx] = !STATE.watched[v.idx]; saveState(); syncW(); };
+
+      const sBtn = document.createElement("button");
+      sBtn.type = "button"; sBtn.className = "btn sm";
+      function syncS() {
+        const on = !!STATE.starred[v.idx];
+        sBtn.textContent = on ? "已收藏" : "收藏";
+        sBtn.style.borderColor = on ? "var(--amber)" : "";
+        sBtn.style.color = on ? "var(--amber)" : "";
+      }
+      syncS();
+      sBtn.onclick = () => { STATE.starred[v.idx] = !STATE.starred[v.idx]; saveState(); syncS(); };
+
+      const ext = document.createElement("a");
+      ext.className = "btn sm"; ext.href = ytUrl(v.id, 0); ext.target = "_blank"; ext.rel = "noopener";
+      ext.textContent = "開啟原片";
+      act.appendChild(wBtn); act.appendChild(sBtn); act.appendChild(ext);
+
+      const chips = c.querySelector(".chips");
+      v.moments.forEach(m => chips.appendChild(makeChip({ v, m, label: m.label })));
+      box.appendChild(c);
+    });
+    updateChipPlayStates();
+  }
+  ["libSearch", "libCat", "libMark", "libSort"].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener(id === "libSearch" ? "input" : "change", () => { renderLibrary(); syncHash(); });
+  });
+
+  // TAB 5: Tensions, Glossary & Gaps
+  const tBox = document.getElementById("tensionList");
+  DATA.tensions.forEach(t => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `<h3>${esc(t.title)}</h3><div class="muted" style="margin-bottom:8px;">${esc(t.note)}</div><div class="chips"></div>`;
+    const ch = c.querySelector(".chips");
+    [t.a, t.b].forEach(r => { const rc = resolveRef(r); if (rc) ch.appendChild(makeChip(rc)); });
+    tBox.appendChild(c);
+  });
+
+  const gGrid = document.getElementById("glossaryGrid");
+  DATA.glossary.forEach(([term, desc]) => {
+    const el = document.createElement("div");
+    el.className = "gloss-item";
+    el.innerHTML = `<strong>${esc(term)}</strong><span>${esc(desc)}</span>`;
+    gGrid.appendChild(el);
+  });
+
+  const gapsBox = document.getElementById("gapsList");
+  DATA.gaps.forEach(g => {
+    const el = document.createElement("div");
+    el.className = "matrix-row";
+    el.innerHTML = `<div class="matrix-main"><div class="t">${esc(g.area)}</div><div class="d">${esc(g.note)}</div></div><span class="badge warn">${esc(g.status)}</span>`;
+    gapsBox.appendChild(el);
+  });
+
+  // Init from URL hash
+  const hashClip = readHash();
+  if (hashClip && M_BY_KEY.has(hashClip)) {
+    const f = M_BY_KEY.get(hashClip);
+    currentClip = { v: f.v, m: f.m, label: f.m.label };
+  }
+  switchTab(activeTab);
+  renderWeeks();
+  renderLogs();
+  renderIfThen();
+  renderLibrary();
+  updatePlayerUI(currentClip);
+})();
+</script>
+</body>
+</html>
